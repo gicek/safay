@@ -1,4 +1,4 @@
-// Screenshots of every page (docs/screenshots, not tracked; the README copies a few into docs/img), taken on the macOS backend as the window server composites the
+// Screenshots of every page (docs/screenshots, not tracked; scripts/readme_images.py copies a few into docs/img), taken on the macOS backend as the window server composites the
 // windows (shadows, sheets and materials included). Public synthetic accounts only: the demo vault of
 // previews/Demo*.tsx and a fresh in-memory vault.
 //

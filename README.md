@@ -6,7 +6,7 @@ shows the current codes, and backs the vault up to a location you choose — wit
 The interface is written in Rust with [NSH](https://github.com/longbridge/nsh), a native UI framework, so one code base
 renders native windows on macOS, Windows and Linux, and a phone interface of its own on iOS, iPadOS and Android.
 
-![Accounts](docs/img/accounts-light.png)
+![Accounts](docs/readme/accounts.webp)
 
 ## Download
 
@@ -71,12 +71,12 @@ Targets that need the NSH command-line tool build it from the commit pinned in `
 
 | | |
 |---|---|
-| ![Accounts in dark mode](docs/img/accounts-dark.png) | ![Account details](docs/img/detail.png) |
-| ![Backup locations](docs/img/backup-locations.png) | ![Settings](docs/img/settings-general.png) |
+| ![Adding an account](docs/readme/add-account.webp) | ![Account details](docs/readme/detail.webp) |
+| ![Backup locations](docs/readme/backup-locations.webp) | ![Locked](docs/readme/locked.webp) |
 
 The menu bar panel:
 
-<img src="docs/img/panel-light.png" alt="Menu bar panel" width="320">
+<img src="docs/readme/panel.webp" alt="Menu bar panel" width="320">
 
 All screenshots use synthetic accounts.
 

@@ -103,8 +103,9 @@ Check every image after a UI change. `--foreground` gives the window focus so se
 active colors. Run it with the screen unlocked: where the window server gives no picture, NSH draws the window in
 process, without its title bar buttons.
 
-`python3 scripts/readme_images.py` (needs Pillow) copies the pictures the README shows into `docs/img`, with the
-window's rounded corners at all four corners and transparency outside them.
+`python3 scripts/readme_images.py` (needs Pillow) copies a few of them into `docs/img`, with the window's rounded
+corners at all four corners and transparency outside them; the website's pictures are made from these. The README's
+pictures in `docs/readme` are taken by hand on a desktop, with synthetic accounts, and saved as WebP.
 
 ## Packaging
 

@@ -199,7 +199,7 @@ def build() -> None:
     print(f"Built {DIST.relative_to(ROOT)} (Safay {ver})")
 
 
-# Source picture -> site/shots base name. The README's pictures in docs/img/ already have clean window corners
+# Source picture -> site/shots base name. The pictures in docs/img/ already have clean window corners
 # (scripts/readme_images.py); a capture straight from docs/screenshots/ (previews/screenshots.test.tsx) gets them here.
 # English only for now: a page in another language falls back to these.
 SHOT_SOURCES = {

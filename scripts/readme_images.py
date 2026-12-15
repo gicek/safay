@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copies the README's screenshots from docs/screenshots into docs/img, with clean window corners.
+"""Copies a few screenshots from docs/screenshots into docs/img, with clean window corners, for the website.
 
 The macOS captures (previews/screenshots.test.tsx) leave a faint shadow under the window's bottom corners, and where NSH
 draws the window in process, square top corners over an opaque fill. Each picture gets the window's own corner shape,
@@ -20,7 +20,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs" / "screenshots"
 TARGET = ROOT / "docs" / "img"
-# What the README shows.
+# What docs/img holds.
 NAMES = ["accounts-light", "accounts-dark", "detail", "backup-locations", "settings-general", "panel-light"]
 # Large enough for a macOS window's corner at 2x.
 CORNER = 96
