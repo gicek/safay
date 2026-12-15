@@ -31,8 +31,11 @@ updater and for scripts; you don't need them to install. Each release's notes ar
   own website (optional).
 - **Key reminders**: a notification and an "Overdue" category for accounts added 30, 60, 180 or 360 days ago, so you
   can change their keys on the websites.
-- **Vault**: Argon2id + AES-256-GCM, master password with strength rules, auto-lock, lock on sleep and screen lock,
-  delays after failed attempts, Touch ID backed by the Secure Enclave, a last-good copy to roll back to.
+- **Vault**: Argon2id + AES-256-GCM, master password with strength rules, auto-lock after an idle time (or, on macOS
+  and Windows, only when the device locks), lock on sleep and screen lock, delays after failed attempts, Touch ID backed
+  by the Secure Enclave, a last-good copy to roll back to.
+- **Code time** (desktop): on a computer whose clock isn't synchronized, check it against Cloudflare's time and make
+  codes with the corrected time. Safay checks only when you ask.
 - **Backup and sync**: a folder, iCloud, WebDAV, Nextcloud, a Synology NAS (QuickConnect included), Dropbox, OneDrive or
   Google Drive. Only the encrypted vault and its backup metadata leave the device. Changes sync automatically; a backup
   another device changed in the meantime is never overwritten but shown as a conflict to review.
