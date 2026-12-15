@@ -124,6 +124,7 @@
   "privacy_app_camera": "<strong>扫描在设备上完成。</strong>用于读取二维码的摄像头画面、拖入的图片和屏幕选区都在本地处理，从不上传。",
   "privacy_app_icons": "<strong>网站图标来自网站本身。</strong>添加账户或修改它的网站时，Safay 会直接从该网站下载图标，因此该网站会看到一次来自你 IP 地址的请求。不经过任何其他服务。网站和图标保存在加密的保险库里。可以在“设置”中关闭此功能。",
   "privacy_app_updates": "<strong>检查更新。</strong>在桌面端，你同意后，Safay 每天向 GitHub 检查一次新版本，并从那里下载。请求中不包含任何关于你或你的保险库的信息。可以在“设置”中关闭。在 iPhone、iPad 和 Android 上，Safay 自己不检查更新：新版本来自 App Store，或你安装的更新版 APK。",
+  "privacy_app_time": "<strong>只有在你要求时才检查时间。</strong>在桌面端，点击“设置”中的“检查时间”后，Safay 会通过 HTTPS 向 Cloudflare 获取当前时间，因此 Cloudflare 会看到一次来自你 IP 地址的请求。请求不包含任何关于你或你的保险库的信息，Safay 也从不自行检查时间。",
   "privacy_app_none": "Safay 没有任何形式的遥测、崩溃报告、广告或跟踪。",
   "privacy_backup_title": "备份与同步",
   "privacy_backup_where": "<strong>备份只去你选择的地方。</strong>备份默认关闭。打开后，你需要选择一个位置：iCloud、Dropbox、OneDrive、Google Drive、Nextcloud、Synology NAS、WebDAV 服务器或一个文件夹。连接从你的设备直接到该服务，中间没有 Safay 的服务器，我们也看不到它。使用 Synology QuickConnect ID 时，由 Synology 的 QuickConnect 服务查找你的 NAS；无法直接连接时，由它中转加密的连接。",

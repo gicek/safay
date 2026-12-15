@@ -9,6 +9,8 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 
 - **Auto-Lock** (macOS and Windows): choose "When Device Locks" to lock only when the device locks, sleeps or switches
   user, without an idle timer.
+- **Code time** (desktop): on a computer whose clock isn't synchronized, check it against Cloudflare's time in
+  Settings → Advanced and choose to make codes with the corrected time. The check runs only when you press Check Time.
 
 ### Changed
 

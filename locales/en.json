@@ -36,5 +36,9 @@
   "days.one": "{} day",
   "days.other": "{} days",
   "key-reminder.one": "{} account was added more than {} days ago. Change its key on the website.",
-  "key-reminder.other": "{} accounts were added more than {} days ago. Change their keys on the websites."
+  "key-reminder.other": "{} accounts were added more than {} days ago. Change their keys on the websites.",
+  "seconds.one": "{} second",
+  "seconds.other": "{} seconds",
+  "hours.one": "{} hour",
+  "hours.other": "{} hours"
 }

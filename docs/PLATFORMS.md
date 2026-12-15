@@ -22,6 +22,7 @@ marked *coded* are written and untested on a real system. The interface shows a 
 | Lock on sleep, screen lock, user switch | Yes | Coded (`WM_WTSSESSION_CHANGE`, power broadcasts) | Screen lock: yes (Hyprland's session lock; logind and the screensaver services elsewhere). Sleep, user switch: coded (logind) | Yes (screen off) | Yes (device lock) |
 | Auto-lock on app input | Yes | Yes | Yes | Yes (also in the background) | Yes |
 | Auto-lock only when the device locks ("When Device Locks", no idle timer) | Yes | Coded (on the lock events above) | — (always an idle timer) | — | — |
+| Code time: check the clock against Cloudflare's and make codes with the corrected time | Yes | Coded | Coded | — | — |
 | Secret clipboard | Yes | Yes (excluded from history and cloud clipboard, expires) | Yes (password-manager hint, no PRIMARY, expires) | Yes (marked sensitive, expires) | Yes (this device only, expires) |
 | Menu bar / tray panel | Yes | Yes (the notification area) | Yes (StatusNotifierItem) | — | — |
 | Global shortcuts | Yes | Yes | Yes (the GlobalShortcuts portal) | — | — |

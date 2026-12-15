@@ -124,6 +124,7 @@
   "privacy_app_camera": "<strong>掃描在裝置上完成。</strong>用於讀取 QR code 的相機畫面、拖入的圖片和螢幕選取範圍都在本機處理，從不上傳。",
   "privacy_app_icons": "<strong>網站圖像來自網站本身。</strong>加入帳號或修改它的網站時，Safay 會直接從該網站下載圖像，因此該網站會看到一次來自你 IP 位址的要求。不經過任何其他服務。網站和圖像儲存在加密的保險庫裡。可以在「設定」中關閉此功能。",
   "privacy_app_updates": "<strong>檢查更新。</strong>在桌面版上，你同意後，Safay 每天向 GitHub 檢查一次新版本，並從那裡下載。要求中不包含任何關於你或你的保險庫的資訊。可以在「設定」中關閉。在 iPhone、iPad 和 Android 上，Safay 本身不檢查更新：新版本來自 App Store，或你安裝的較新 APK。",
+  "privacy_app_time": "<strong>只有在你要求時才檢查時間。</strong>在桌面端，點擊「設定」中的「檢查時間」後，Safay 會透過 HTTPS 向 Cloudflare 取得目前時間，因此 Cloudflare 會看到一次來自你 IP 位址的請求。請求不包含任何關於你或你的保險庫的資訊，Safay 也從不自行檢查時間。",
   "privacy_app_none": "Safay 沒有任何形式的遙測、當機回報、廣告或追蹤。",
   "privacy_backup_title": "備份與同步",
   "privacy_backup_where": "<strong>備份只去你選擇的地方。</strong>備份預設關閉。打開後，你需要選擇一個位置：iCloud、Dropbox、OneDrive、Google Drive、Nextcloud、Synology NAS、WebDAV 伺服器或一個檔案夾。連線從你的裝置直接到該服務，中間沒有 Safay 的伺服器，我們也看不到它。使用 Synology QuickConnect ID 時，由 Synology 的 QuickConnect 服務尋找你的 NAS；無法直接連線時，由它轉送加密的連線。",

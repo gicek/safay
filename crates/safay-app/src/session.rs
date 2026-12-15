@@ -368,6 +368,15 @@ impl Session {
     pub fn preferences(&self) -> crate::preferences::Preferences {
         self.preferences
     }
+    /// The time codes are made for: the system clock plus the user's correction
+    /// ([`crate::preferences::Preferences::code_time_offset_ms`]). Only codes use it; timestamps, sync and reminders keep
+    /// the system clock.
+    fn code_time(&self) -> SystemTime {
+        let wall = self.clock.wall();
+        let offset = Duration::from_millis(self.preferences.code_time_offset_ms.unsigned_abs());
+        let shifted = if self.preferences.code_time_offset_ms >= 0 { wall.checked_add(offset) } else { wall.checked_sub(offset) };
+        shifted.unwrap_or(wall)
+    }
     /// The last key reminder shown is the session's to record ([`Self::key_reminder`]): a window's older copy of the
     /// preferences never puts it back.
     pub fn set_preferences(&mut self, next: crate::preferences::Preferences) -> Result<(), Error> {
@@ -411,7 +420,7 @@ impl Session {
             .iter()
             .find(|a| a.id == id && !a.is_deleted())
             .ok_or(Error::NotFound)?;
-        let result = (Zeroizing::new(totp::account_code(a, self.clock.wall())), Duration::from_secs(u64::from(a.period)), a.issuer.clone());
+        let result = (Zeroizing::new(totp::account_code(a, self.code_time())), Duration::from_secs(u64::from(a.period)), a.issuer.clone());
         self.activity();
         Ok(result)
     }
@@ -716,6 +725,7 @@ impl Session {
             .map(|c| CategoryRow { id: c.id, name: c.name.clone(), count: c.account_ids.iter().filter(|id| active(id)).count() })
             .collect();
         let now = self.clock.wall();
+        let code_time = self.code_time();
         let due = if self.preferences.key_reminders {
             reminder::due(&contents.0.accounts, now, self.preferences.key_reminder_days)
         } else {
@@ -758,8 +768,8 @@ impl Session {
                 id: a.id,
                 issuer: a.issuer.clone(),
                 username: a.username.clone(),
-                code: totp::formatted(&totp::account_code(a, now)),
-                remaining: totp::seconds_remaining(a.period, now),
+                code: totp::formatted(&totp::account_code(a, code_time)),
+                remaining: totp::seconds_remaining(a.period, code_time),
                 period: a.period,
                 digits: a.digits,
                 recent: now.duration_since(a.created_at).is_ok_and(|age| age < Duration::from_secs(12 * 60 * 60)),
@@ -1094,7 +1104,7 @@ impl Session {
             .iter()
             .find(|a| a.id == id && !a.is_deleted())
             .ok_or(Error::NotFound)?;
-        let result = (Zeroizing::new(totp::account_code(a, self.clock.wall())), Duration::from_secs(u64::from(a.period)));
+        let result = (Zeroizing::new(totp::account_code(a, self.code_time())), Duration::from_secs(u64::from(a.period)));
         self.activity();
         Ok(result)
     }

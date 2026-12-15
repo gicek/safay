@@ -278,6 +278,27 @@ fn auto_lock_on_device_lock_only_ignores_idle_time_but_not_the_device_lock() {
     assert!(!s.projection("", None).unwrap().unlocked);
 }
 #[test]
+fn codes_follow_the_calibrated_time_in_both_directions() {
+    use safay_app::core::{OtpType, TotpAlgorithm, totp};
+    let (mut s, _, _, _) = setup();
+    s.create(PASSWORD, false).unwrap();
+    s.save_account(&draft()).unwrap();
+    // The test clock's wall time is 1234567890.
+    let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(seconds);
+    let code_at = |seconds: u64| totp::code(OtpType::Totp, SECRET, TotpAlgorithm::Sha1, 6, 30, at(seconds));
+    let id = s.projection("", None).unwrap().rows[0].id;
+    for (offset_ms, seconds) in [(0, 1234567890), (64_000, 1234567954), (-64_000, 1234567826)] {
+        let mut p = s.preferences();
+        (p.code_time_offset_ms, p.code_time_set_ms) = (offset_ms, 1);
+        s.set_preferences(p).unwrap();
+        let row = s.projection("", None).unwrap().rows.remove(0);
+        assert_eq!(row.code, totp::formatted(&code_at(seconds)));
+        assert_eq!(row.remaining, totp::seconds_remaining(30, at(seconds)));
+        assert_eq!(*s.copy_code(id).unwrap().0, code_at(seconds));
+    }
+    assert_ne!(code_at(1234567954), code_at(1234567890));
+}
+#[test]
 fn first_launch_restore_requires_authenticated_export_and_independent_password() {
     let (mut source, _, _, _) = setup();
     source.create(PASSWORD, false).unwrap();

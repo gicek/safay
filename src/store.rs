@@ -9,6 +9,7 @@ use safay_app::{
     controller::Controller,
     core::import::FileKind,
     session::{Choice, Detail, Draft, Error, Projection, Session},
+    time_check,
 };
 use std::{collections::BTreeSet, sync::Arc, time::Duration};
 
@@ -2007,6 +2008,16 @@ impl Store {
                 }
                 _ => {}
             }
+        });
+    }
+    /// Checks this device's clock against Cloudflare's (Settings, Advanced), only when the user asks: `done` shows the
+    /// result, which applies only if the user then chooses it. Headless fixtures answer 64 s slow without the network.
+    pub fn check_time(self, done: impl FnOnce(Result<time_check::Checked, time_check::Failure>) + 'static) {
+        if self.fixture {
+            return done(Ok(time_check::Checked::Off(64_000)));
+        }
+        self.task(async move {
+            done(blocking(platform::time_check::check).await.unwrap_or(Err(time_check::Failure::Network)));
         });
     }
     /// Offers a newer version: the update window, with its notes (an alert where there is no desktop integration).

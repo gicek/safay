@@ -20,6 +20,7 @@ pub mod local_time;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub mod loopback;
 pub mod site_icons;
+pub mod time_check;
 pub mod tls;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod updates;

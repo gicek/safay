@@ -84,6 +84,11 @@ pub struct Preferences {
     /// The last key reminder shown on this device (Unix ms) and its newest due account's creation time.
     pub key_reminder_shown_ms: i64,
     pub key_reminder_newest_ms: i64,
+    /// Added to this device's clock for codes only (ms): a time check's result the user chose to use
+    /// ([`crate::time_check`]). 0 uses the system clock.
+    pub code_time_offset_ms: i64,
+    /// When that offset was taken (Unix ms), shown in Settings; 0 with no offset.
+    pub code_time_set_ms: i64,
 }
 impl Default for Preferences {
     fn default() -> Self {
@@ -112,6 +117,8 @@ impl Default for Preferences {
             key_reminder_days: safay_core::reminder::DEFAULT_DAYS,
             key_reminder_shown_ms: 0,
             key_reminder_newest_ms: 0,
+            code_time_offset_ms: 0,
+            code_time_set_ms: 0,
         }
     }
 }
@@ -127,6 +134,9 @@ impl Preferences {
         }
         if !next.tray_icon {
             next.background_launch = false;
+        }
+        if next.code_time_offset_ms == 0 || next.code_time_offset_ms.abs() > crate::time_check::MAX_OFFSET_MS {
+            (next.code_time_offset_ms, next.code_time_set_ms) = (0, 0);
         }
         // Downloading on its own only follows automatic checks.
         if next.update_checks != Some(true) {
@@ -192,6 +202,18 @@ mod update_tests {
         assert!(!p.update_downloads);
         let p = Preferences { update_checks: Some(true), update_downloads: true, ..Default::default() }.validated();
         assert!(p.update_downloads);
+    }
+    #[test]
+    fn code_time_offset_stays_within_a_day() {
+        let day = crate::time_check::MAX_OFFSET_MS;
+        for offset in [-day, -64_000, 64_000, day] {
+            let p = Preferences { code_time_offset_ms: offset, code_time_set_ms: 1, ..Default::default() }.validated();
+            assert_eq!((p.code_time_offset_ms, p.code_time_set_ms), (offset, 1));
+        }
+        for offset in [-day - 1, 0, day + 1] {
+            let p = Preferences { code_time_offset_ms: offset, code_time_set_ms: 1, ..Default::default() }.validated();
+            assert_eq!((p.code_time_offset_ms, p.code_time_set_ms), (0, 0));
+        }
     }
     #[test]
     fn auto_lock_takes_the_offered_times_only() {

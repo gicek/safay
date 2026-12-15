@@ -369,6 +369,31 @@ fn settings_choice_applies_at_once_and_is_kept() {
     app.wait_for(choice).unwrap();
     assert!(!app.screen().texts().contains(&"5 minutes"));
 }
+/// Code time: Check Time only reports (the fixture answers 64 s slow), Use Calibrated Time applies it, Use System Time
+/// takes it back, and the question mark names the time source.
+#[test]
+fn code_time_is_checked_on_request_and_applied_only_by_choice() {
+    let _serial = serial();
+    let mut app = open();
+    create(&mut app);
+    app.press("role:button[Settings]").unwrap();
+    app.press("role:button[Advanced]").unwrap();
+    app.wait_for("Codes use this computer’s clock").unwrap();
+    app.press("role:button[Time Source]").unwrap();
+    app.wait_for(
+        "Check Time asks Cloudflare (cloudflare.com) for the current time over HTTPS, only when you press it. The request carries no account or device information; Cloudflare sees this computer’s IP address.",
+    )
+    .unwrap();
+    app.press("role:button[Time Source]").unwrap();
+    app.press("role:button[Check Time]").unwrap();
+    app.wait_for("This computer’s clock is 1 minute 4 seconds slow").unwrap();
+    assert!(!app.screen().texts().contains(&"Codes use this computer’s clock"));
+    app.press("role:button[Use Calibrated Time]").unwrap();
+    app.wait_for("role:button[Use System Time]").unwrap();
+    assert!(app.screen().texts().iter().any(|t| t.starts_with("Codes use the calibrated time (+1 minute 4 seconds), set ")));
+    app.press("role:button[Use System Time]").unwrap();
+    app.wait_for("Codes use this computer’s clock").unwrap();
+}
 /// First-run restore lists the cloud storage services; their connection sheet opens over onboarding and Back closes it
 /// without linking anything.
 #[test]

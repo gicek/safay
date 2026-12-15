@@ -90,7 +90,7 @@ cannot bind every third-party clipboard tool.
 
 ## Network
 
-Safay has no server, account system or telemetry. It makes exactly four kinds of request; everything else works
+Safay has no server, account system or telemetry. It makes exactly five kinds of request; everything else works
 offline.
 
 1. **Backup locations the user enables**: WebDAV, Nextcloud, Synology, Dropbox, OneDrive and Google Drive. Requests are
@@ -104,6 +104,11 @@ offline.
    in the encrypted vault.
 3. **iCloud** (macOS), through the system's CloudKit.
 4. **App updates**, only in signed packages built with an update source.
+5. **Time checks** (desktop), only when the user presses Check Time in Settings: one GET of Cloudflare's trace page
+   (`https://cloudflare.com/cdn-cgi/trace`) through the same executor as backups, with no credentials, no redirects and
+   the body read up to 4 KiB. Its `ts=` line gives the server's time. The result is only shown; it changes the time codes
+   are made for (an offset of at most a day, kept in this device's preferences) only when the user chooses to use it, and
+   never the timestamps of the vault, sync or reminders.
 
 Remote storage receives only the encrypted vault and a metadata file with a device name and a timestamp.
 

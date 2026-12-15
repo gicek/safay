@@ -806,6 +806,7 @@ fn advanced(s: Store) -> impl IntoElement {
             )
             .into_element(),
         ]))
+        .child(code_time(s))
         // Locked, the protected groups below are hidden: say why, as Security does.
         .child(when(move || !s.unlocked(), move || locked_section(s)))
         // Launchers (Alfred, Raycast, Tinycast): changed only while unlocked, like the rest of the protected settings.
@@ -890,6 +891,106 @@ fn advanced(s: Store) -> impl IntoElement {
                 ])
             },
         ))
+}
+/// Code time: a check of this computer's clock against Cloudflare's, only when the user presses Check Time, and its
+/// result used for codes only when the user chooses it (`safay_app::time_check`).
+fn code_time(s: Store) -> impl IntoElement {
+    use safay_app::time_check::{Checked, Failure};
+    let checked = signal(None::<Result<Checked, Failure>>);
+    let checking = signal(false);
+    let offset = move || s.preferences.with(|p| p.code_time_offset_ms);
+    let offered = move || match checked.get() {
+        Some(Ok(Checked::Off(ms))) => Some(ms),
+        _ => None,
+    };
+    let status = move || -> SharedString {
+        if checking.get() {
+            return s.label("Checking the time…");
+        }
+        match checked.get() {
+            Some(Ok(Checked::Off(ms))) if ms > 0 => s.fmt("This computer’s clock is {} slow", &[&span(s, ms)]),
+            Some(Ok(Checked::Off(ms))) => s.fmt("This computer’s clock is {} fast", &[&span(s, ms)]),
+            Some(Ok(Checked::Accurate)) => s.label("This computer’s clock is accurate"),
+            Some(Ok(Checked::TooFar)) => s.label("This computer’s clock is off by more than a day. Correct the system time first."),
+            Some(Err(Failure::Network)) => s.label("Couldn’t reach the time server"),
+            Some(Err(Failure::Slow)) => s.label("The time server answered too slowly. Try again."),
+            None if offset() == 0 => s.label("Codes use this computer’s clock"),
+            None => {
+                let ms = offset();
+                let set =
+                    std::time::UNIX_EPOCH + std::time::Duration::from_millis(s.preferences.with(|p| p.code_time_set_ms).max(0) as u64);
+                let shift = format!("{}{}", if ms > 0 { "+" } else { "−" }, span(s, ms));
+                s.fmt("Codes use the calibrated time ({}), set {}", &[&shift, &crate::platform::local_time::date_time(set)])
+            }
+        }
+    };
+    let source = nsh_base::popover()
+        .popup_style(move |style| {
+            style.w(px(280.0)).p(px(12.0)).rounded(px(10.0)).border_1().border_color(move || tok("separator")).bg(move || theme().popover).shadow_lg()
+        })
+        .trigger(icon_button(move || s.label("Time Source"), Icon::Help).size(px(24.0)))
+        .child(
+            text(move || {
+                s.label("Check Time asks Cloudflare (cloudflare.com) for the current time over HTTPS, only when you press it. The request carries no account or device information; Cloudflare sees this computer’s IP address.")
+            })
+            .text_size(px(12.0))
+            .line_height(px(16.0)),
+        );
+    section(vec![
+        row(
+            s,
+            "Code Time",
+            Some(Box::new(status)),
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(8.0))
+                .child(source)
+                .child(when(
+                    move || offered().is_some(),
+                    move || {
+                        push_button(move || s.label("Use Calibrated Time"), Kind::Standard, false).on_press(move || {
+                            if let Some(ms) = offered() {
+                                let now = safay_app::sync::to_ms(std::time::SystemTime::now());
+                                s.update_preferences(move |p| (p.code_time_offset_ms, p.code_time_set_ms) = (ms, now));
+                                checked.set(None);
+                            }
+                        })
+                    },
+                ))
+                .child(when(
+                    move || offset() != 0 && offered().is_none(),
+                    move || {
+                        push_button(move || s.label("Use System Time"), Kind::Standard, false).on_press(move || {
+                            s.update_preferences(|p| (p.code_time_offset_ms, p.code_time_set_ms) = (0, 0));
+                            checked.set(None);
+                        })
+                    },
+                ))
+                .child(push_button(move || s.label("Check Time"), Kind::Standard, false).disabled(move || checking.get()).on_press(
+                    move || {
+                        checking.set(true);
+                        checked.set(None);
+                        s.check_time(move |result| {
+                            checking.set(false);
+                            checked.set(Some(result));
+                        });
+                    },
+                )),
+        )
+        .into_element(),
+    ])
+}
+/// An offset's size in hours, minutes and seconds, largest first ("1 hour 2 minutes", "1 minute 4 seconds").
+fn span(s: Store, ms: i64) -> String {
+    let total = (ms.unsigned_abs() + 500) / 1000;
+    let (h, m, sec) = (total / 3600, total / 60 % 60, total % 60);
+    let parts: Vec<String> = [("hours", h), ("minutes", m), ("seconds", sec)]
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(key, n)| s.count(key, n as usize).to_string())
+        .collect();
+    parts.join(" ")
 }
 fn about(s: Store) -> impl IntoElement {
     // An About link: title, the address shown below (monospaced for the repository), an accent link glyph.
