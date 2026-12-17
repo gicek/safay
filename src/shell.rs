@@ -410,6 +410,7 @@ fn sidebar_button(s: Store, label: &'static str, glyph: Icon, press: impl Fn() +
         .rounded_full()
         .text_color(move || theme().foreground.opacity(0.75))
         .hover(|st| st.bg(move || tok("hover")))
+        .active(|st| st.bg(move || tok("pressed")).scale(0.95))
         .focus(focus_ring)
         .child(crate::icons::symbol(glyph, 17.0, move || theme().foreground.opacity(0.75)))
         .on_press(press)
@@ -484,7 +485,10 @@ fn view_picker(s: Store) -> impl IntoElement {
             .rounded(px(if mac { 14.0 } else { chrome::control_radius(false) }))
             .bg(move || if s.cards.get() == cards { tok("pressed") } else { theme().background.opacity(0.0) })
             .text_color(move || if s.cards.get() == cards { theme().foreground } else { theme().muted_foreground })
-            .hover(|st| st.text_color(move || theme().foreground))
+            .hover(move |st| {
+                st.bg(move || if s.cards.get() == cards { tok("pressed") } else { tok("hover") }).text_color(move || theme().foreground)
+            })
+            .active(|st| st.bg(move || tok("pressed")).scale(0.95))
             .focus(focus_ring)
             .on_press(move || s.update_preferences(move |p| p.cards = cards))
             .child(crate::icons::symbol_weight(
@@ -583,12 +587,7 @@ fn search_field(s: Store) -> impl IntoElement {
             Look::Linux => e,
         })
         // macOS: a search field in a toolbar shows no ring of its own, as the system's; the caret says it has focus.
-        // Windows: Fluent's accent line along the bottom.
-        .focus_within(move |st| match look() {
-            Look::Mac => st,
-            Look::Windows => st.border_b_color(move || theme().ring),
-            Look::Linux => st.border_color(move || theme().ring),
-        })
+        .focus_within(move |st| if mac { st } else { st.border_color(move || theme().ring) })
         .text_color(move || theme().muted_foreground)
         .child(crate::icons::symbol_weight(Icon::Search, if mac { 13.5 } else { 13.0 }, if mac { 0.23 } else { 0.0 }, move || {
             theme().muted_foreground

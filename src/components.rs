@@ -176,9 +176,9 @@ pub trait Apply: Sized {
     }
 }
 impl<T> Apply for T {}
-/// Windows: a toolbar capsule as Fluent draws a control: a faint fill, a hairline stroke, a little darker at the bottom.
+/// Windows: a toolbar capsule as Fluent draws a control: a faint fill and an even hairline stroke.
 pub fn fluent_control<E: Styled>(e: E) -> E {
-    e.bg(move || tok("control")).border_1().border_color(move || tok("control-stroke")).border_b_color(move || tok("control-stroke-bottom"))
+    e.bg(move || tok("control")).border_1().border_color(move || tok("control-stroke"))
 }
 /// The toolbar's control height: 38 pt glass on macOS, 36 pt capsules on Windows, 32 pt on Linux.
 pub fn toolbar_control() -> f32 {
@@ -215,7 +215,7 @@ pub fn tool_button(label: impl Fn() -> SharedString + 'static, glyph: Icon) -> n
         .text_color(move || theme().foreground)
         .hover(|s| s.bg(move || tok("hover")))
         .focus(focus_ring)
-        .active(|s| s.scale(0.95))
+        .active(|s| s.bg(move || tok("pressed")).scale(0.95))
         .child(crate::icons::symbol_weight(glyph, if mac { 17.0 } else { 16.0 }, if mac { 0.23 } else { 0.0 }, move || {
             tok("glass-foreground")
         }))
