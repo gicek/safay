@@ -38,6 +38,11 @@ pub struct Hotkey {
     pub key: u16,
     pub modifiers: u32,
 }
+/// Command+Option on macOS and Linux (Super there). Ctrl+Alt on Windows: the Windows key belongs to the shell.
+const DEFAULT_HOTKEY_MODIFIERS: u32 = if cfg!(target_os = "windows") { 0x1000 | 0x800 } else { 0x100 | 0x800 };
+/// What Windows shipped before Ctrl+Alt: Win+Alt, stored as Command+Option.
+#[cfg(target_os = "windows")]
+const WINDOWS_WIN_ALT: u32 = 0x100 | 0x800;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Preferences {
@@ -57,11 +62,11 @@ pub struct Preferences {
     /// Biometric unlock where the hardware is present (default on where enrollment is silent; off on Windows, where
     /// enabling it opens a Windows Hello prompt).
     pub touch_id: bool,
-    /// Opens the menu bar panel (default ⌥⌘Z).
+    /// Opens the menu bar panel (default ⌥⌘Z; Ctrl+Alt+Z on Windows).
     pub hotkey_panel: Option<Hotkey>,
-    /// Brings up the main window (default ⌥⌘X).
+    /// Brings up the main window (default ⌥⌘X; Ctrl+Alt+X on Windows).
     pub hotkey_main: Option<Hotkey>,
-    /// Selects a QR code on screen and imports it (default ⌥⌘A).
+    /// Selects a QR code on screen and imports it (default ⌥⌘A; Ctrl+Alt+A on Windows).
     pub hotkey_capture: Option<Hotkey>,
     /// The menu bar panel's account scope: one category, or all accounts. A deleted category reads as all.
     pub menu_bar_category: Option<uuid::Uuid>,
@@ -105,9 +110,9 @@ impl Default for Preferences {
             dock_icon: DockIcon::MainWindow,
             background_launch: false,
             touch_id: !cfg!(target_os = "windows"),
-            hotkey_panel: Some(Hotkey { key: 6, modifiers: 0x100 | 0x800 }),
-            hotkey_main: Some(Hotkey { key: 7, modifiers: 0x100 | 0x800 }),
-            hotkey_capture: Some(Hotkey { key: 0, modifiers: 0x100 | 0x800 }),
+            hotkey_panel: Some(Hotkey { key: 6, modifiers: DEFAULT_HOTKEY_MODIFIERS }),
+            hotkey_main: Some(Hotkey { key: 7, modifiers: DEFAULT_HOTKEY_MODIFIERS }),
+            hotkey_capture: Some(Hotkey { key: 0, modifiers: DEFAULT_HOTKEY_MODIFIERS }),
             menu_bar_category: None,
             site_icons: true,
             update_checks: None,
@@ -157,6 +162,20 @@ impl Preferences {
         if next.hotkey_capture.is_some() && (next.hotkey_capture == next.hotkey_panel || next.hotkey_capture == next.hotkey_main) {
             next.hotkey_capture = None;
         }
+        // The factory Win+Alt+Z, X and A set becomes Ctrl+Alt. A combination someone recorded, including the Windows
+        // key, stays.
+        #[cfg(target_os = "windows")]
+        if [next.hotkey_panel, next.hotkey_main, next.hotkey_capture]
+            == [
+                Some(Hotkey { key: 6, modifiers: WINDOWS_WIN_ALT }),
+                Some(Hotkey { key: 7, modifiers: WINDOWS_WIN_ALT }),
+                Some(Hotkey { key: 0, modifiers: WINDOWS_WIN_ALT }),
+            ]
+        {
+            next.hotkey_panel = Some(Hotkey { key: 6, modifiers: DEFAULT_HOTKEY_MODIFIERS });
+            next.hotkey_main = Some(Hotkey { key: 7, modifiers: DEFAULT_HOTKEY_MODIFIERS });
+            next.hotkey_capture = Some(Hotkey { key: 0, modifiers: DEFAULT_HOTKEY_MODIFIERS });
+        }
         next
     }
 }
@@ -168,7 +187,7 @@ mod capture_and_scope_tests {
     fn older_files_read_with_new_defaults() {
         let p: Preferences = serde_json::from_str(r#"{"cards":false}"#).unwrap();
         assert!(!p.cards);
-        assert_eq!(p.hotkey_capture, Some(Hotkey { key: 0, modifiers: 0x100 | 0x800 }));
+        assert_eq!(p.hotkey_capture, Some(Hotkey { key: 0, modifiers: DEFAULT_HOTKEY_MODIFIERS }));
         assert_eq!(p.menu_bar_category, None);
         assert_eq!((p.key_reminders, p.key_reminder_days, p.key_reminder_shown_ms), (true, 180, 0));
     }
@@ -176,6 +195,22 @@ mod capture_and_scope_tests {
     fn key_reminder_days_are_one_of_the_choices() {
         assert_eq!(Preferences { key_reminder_days: 60, ..Default::default() }.validated().key_reminder_days, 60);
         assert_eq!(Preferences { key_reminder_days: 7, ..Default::default() }.validated().key_reminder_days, 180);
+    }
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_saved_win_alt_factory_set_is_read_as_ctrl_alt() {
+        let factory = |key| Some(Hotkey { key, modifiers: WINDOWS_WIN_ALT });
+        let saved =
+            Preferences { hotkey_panel: factory(6), hotkey_main: factory(7), hotkey_capture: factory(0), ..Default::default() }.validated();
+        let ctrl_alt = |key| Some(Hotkey { key, modifiers: DEFAULT_HOTKEY_MODIFIERS });
+        assert_eq!((saved.hotkey_panel, saved.hotkey_main, saved.hotkey_capture), (ctrl_alt(6), ctrl_alt(7), ctrl_alt(0)));
+        assert_eq!(saved.validated(), saved);
+        // One different key means the set was chosen, so the Windows key stays on all three.
+        let chosen = Preferences { hotkey_panel: factory(6), hotkey_main: factory(16), hotkey_capture: factory(0), ..Default::default() }
+            .validated();
+        assert_eq!((chosen.hotkey_panel, chosen.hotkey_main, chosen.hotkey_capture), (factory(6), factory(16), factory(0)));
+        let cleared = Preferences { hotkey_capture: None, ..chosen }.validated();
+        assert_eq!((cleared.hotkey_panel, cleared.hotkey_capture), (factory(6), None));
     }
     #[test]
     fn capture_shortcut_never_duplicates_another() {

@@ -552,7 +552,8 @@ fn recorder(s: Store, which: u8) -> impl IntoElement {
         .bg(move || if mac { tok("input-bg") } else { tok("glass") })
         .focus_visible(|st| st.border_color(move || theme().ring))
         .on_press(move || {
-            if s.fixture {
+            // A headless fixture has no desktop to record against. `--preview` is a hosted fixture, and it records.
+            if s.fixture && !crate::hosted() {
                 return;
             }
             s.recording.set(Some(which));

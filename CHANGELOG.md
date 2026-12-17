@@ -16,6 +16,8 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 
 ### Changed
 
+- **Shortcuts** (Windows): the tray panel, the main window and Select QR Code on Screen use Ctrl+Alt+Z, X and A. One you
+  recorded yourself stays.
 - **Windows**: the window buttons have a row of their own, so the toolbar keeps its round, icon-only controls at the top
   right.
 - The Safay website has a dedicated social sharing preview featuring the desktop and iPhone apps.

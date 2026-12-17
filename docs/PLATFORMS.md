@@ -110,8 +110,9 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
   hairline edge and Windows 11's rounded corners. Closing the main window keeps Safay in the tray while the icon shows, and "Start in Tray"
   starts it there. "Launch at Login" writes the Run key. Launching Safay again, or opening a `safay://` link, brings
   the running one forward.
-- Global shortcuts use the same stored key codes as the other desktops. Defaults read as Win+Alt+Z, X and A. While a
-  shortcut is recorded, the registered shortcuts are lifted so the key reaches the field.
+- Global shortcuts use the same stored key codes as the other desktops. Defaults read as Ctrl+Alt+Z, X and A. A saved
+  set that is still Win+Alt+Z, X and A is read as Ctrl+Alt; any other combination is kept, including one that uses the
+  Windows key. While a shortcut is recorded, the registered shortcuts are lifted so the key reaches the field.
 - "Unlock with Windows Hello" wraps the vault key with a 32-byte key that a platform passkey releases only after Hello
   succeeds (WebAuthn hmac-secret, AES-GCM). It needs WebAuthn API 4 or later; without that API, or without a platform
   authenticator, the switch stays off. Because enrolling requires an interactive Hello prompt, it is off by default on

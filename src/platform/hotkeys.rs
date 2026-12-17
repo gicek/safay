@@ -3,7 +3,8 @@
 //! code with Carbon modifier bits. Linux stores the same form: its editor maps NSH's key events onto it
 //! ([`recorded`]), and Command is the Super key there.
 //!
-//! Built on macOS, Linux and Windows. On Windows, Command in the stored form is the Windows key.
+//! Built on macOS, Linux and Windows. On Windows, Command in the stored form is the Windows key. The default there is
+//! Ctrl+Alt, not that key.
 
 /// The keystroke NSH registers for `h` (`"alt+cmd+z"`): the key by its US-layout name, as [`label`] shows it. `None`
 /// for a key outside the names below, which is then not registered.
@@ -278,9 +279,14 @@ mod tests {
     #[test]
     fn windows_key_presses_become_the_stored_form() {
         let held = |cmd, alt, ctrl, alt_graph| nsh_core::keymap::Modifiers { cmd, alt, ctrl, shift: false, alt_graph };
-        // Win+Alt+Z is ⌥⌘Z's stored form.
+        // Win+Alt+Z is ⌥⌘Z's stored form. The default is Ctrl+Alt, and a recorded Windows key still reads as Win.
         assert_eq!(recorded("z", "KeyZ", held(true, true, false, false)), Some(Some(Some(Hotkey { key: 6, modifiers: 0x100 | 0x800 }))));
         assert_eq!(label(Hotkey { key: 6, modifiers: 0x100 | 0x800 }), "Win+Alt+Z");
+        let defaults = safay_app::preferences::Preferences::default();
+        assert_eq!(label(defaults.hotkey_panel.unwrap()), "Ctrl+Alt+Z");
+        assert_eq!(label(defaults.hotkey_main.unwrap()), "Ctrl+Alt+X");
+        assert_eq!(label(defaults.hotkey_capture.unwrap()), "Ctrl+Alt+A");
+        assert_eq!(keystroke(defaults.hotkey_panel.unwrap()).as_deref(), Some("ctrl+alt+z"));
         // AltGr+Q types "@" on a German layout: Windows says Ctrl+Alt, and it is not taken.
         assert_eq!(recorded("@", "KeyQ", held(false, true, true, true)), None);
         assert_eq!(recorded("q", "KeyQ", held(false, true, true, false)), Some(Some(Some(Hotkey { key: 12, modifiers: 0x800 | 0x1000 }))));

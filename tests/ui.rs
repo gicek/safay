@@ -328,6 +328,30 @@ fn settings_offer_the_tray_icon_on_linux() {
     app.wait_for("Super+Alt+X").unwrap();
     app.wait_for("Super+Alt+A").unwrap();
 }
+/// Windows global shortcuts use Ctrl+Alt. The Windows key is the shell's, so it is not the default.
+#[cfg(target_os = "windows")]
+#[test]
+fn settings_show_ctrl_alt_shortcuts_on_windows() {
+    let _serial = serial();
+    let mut config = EngineConfig::new(Root::of::<safay::FixtureWindow>());
+    config.viewport = Size::new(px(1040.0), px(720.0));
+    config.storage = Some(MemoryStorage::new(std::iter::empty::<(String, String)>()));
+    config.clipboard = Some(Arc::new(MemoryClipboard::default()));
+    config.clock = Clock::manual(SystemTime::UNIX_EPOCH);
+    config.network = None;
+    config.data_dir = None;
+    config.cache = nsh_engine::CacheOptions::off();
+    config.environment.os = nsh_core::platform::Os::Windows;
+    config.environment.idiom = nsh_core::platform::Idiom::Desktop;
+    let mut app = Headless::start(config).unwrap();
+    create(&mut app);
+    app.press("role:button[Settings]").unwrap();
+    app.press("role:button[Shortcuts]").unwrap();
+    app.wait_for("Show Tray Panel").unwrap();
+    app.wait_for("Ctrl+Alt+Z").unwrap();
+    app.wait_for("Ctrl+Alt+X").unwrap();
+    app.wait_for("Ctrl+Alt+A").unwrap();
+}
 #[cfg(target_os = "macos")]
 #[test]
 fn about_shows_updates_disabled_without_an_update_feed() {

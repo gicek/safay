@@ -501,7 +501,8 @@ fn shortcuts_need_a_command_option_or_control_key_and_must_differ() {
     let same = Some(Hotkey { key: 6, modifiers: 0x900 });
     let p = Preferences { hotkey_panel: same, hotkey_main: same, ..Default::default() }.validated();
     assert_eq!((p.hotkey_panel, p.hotkey_main), (same, None));
-    assert_eq!(Preferences::default().hotkey_panel, Some(Hotkey { key: 6, modifiers: 0x900 }));
+    let modifiers = if cfg!(target_os = "windows") { 0x1000 | 0x800 } else { 0x900 };
+    assert_eq!(Preferences::default().hotkey_panel, Some(Hotkey { key: 6, modifiers }));
 }
 #[test]
 fn a_released_key_unlocks_and_proves_identity_once_and_goes_stale_with_a_new_password() {
