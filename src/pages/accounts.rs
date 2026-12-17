@@ -630,20 +630,19 @@ fn code_text(row: Memo<Option<Row>>, size: f32) -> impl IntoElement + Styled {
         .number_of_lines(1)
         .text_color(move || theme().foreground)
 }
+fn copied_badge(s: Store) -> impl IntoElement {
+    view()
+        .flex_row()
+        .items_center()
+        .flex_shrink(0.0)
+        .gap(px(4.0))
+        .text_color(move || tok("success"))
+        .child(icon(Icon::Check).size(px(13.0)))
+        .child(text(move || s.label("Copied")).number_of_lines(1).text_size(px(12.0)).font_weight(FontWeight::SEMIBOLD))
+}
 fn copied_label(s: Store, row: Memo<Option<Row>>) -> impl IntoElement {
     let id = move || row.with(|r| r.as_ref().map(|r| r.id));
-    when(
-        move || s.copied.get().is_some() && s.copied.get() == id(),
-        move || {
-            view()
-                .flex_row()
-                .items_center()
-                .gap(px(4.0))
-                .text_color(move || tok("success"))
-                .child(icon(Icon::Check).size(px(13.0)))
-                .child(text(move || s.label("Copied")).text_size(px(12.0)).font_weight(FontWeight::SEMIBOLD))
-        },
-    )
+    when(move || s.copied.get().is_some() && s.copied.get() == id(), move || copied_badge(s))
 }
 fn press_target(s: Store, row: Memo<Option<Row>>, hovered: Signal<bool>) -> nsh_base::ButtonElement {
     let _ = hovered;
@@ -705,14 +704,10 @@ fn card(s: Store, r: Reorder, row: Memo<Option<Row>>, ghost: bool) -> impl IntoE
             .active(|st| st.scale(0.99))
             .child(identity(s, row, 30.0, 11.5, hovered, !ghost).h(px(30.0)))
             .child(
-                view()
-                    .flex_row()
-                    .items_center()
-                    .gap(px(12.0))
-                    .child(code_text(row, 21.0))
-                    .child(copied_label(s, row))
-                    .child(spacer())
-                    .child(code_ring(move || row.with(|r| r.as_ref().map(|r| (r.remaining, r.period))), 20.0)),
+                view().flex_row().items_center().gap(px(8.0)).child(code_text(row, 21.0)).child(spacer()).child(
+                    when(move || s.copied.get().is_some() && s.copied.get() == id(), move || copied_badge(s))
+                        .otherwise(move || code_ring(move || row.with(|r| r.as_ref().map(|r| (r.remaining, r.period))), 20.0)),
+                ),
             ),
     );
     reorderable(r, el, me, id, ghost)
