@@ -291,12 +291,17 @@ fn panel_origin() -> (WindowPosition, Option<f32>) {
     (WindowPosition::At(point(px(x), px(y))), bottom)
 }
 
-/// The panel's window as its content opens (`panel_window`): over a taskbar at the bottom, its first height and each
-/// new one move it so its bottom edge stays where it opened. The effect goes with the content.
+/// The panel's window as its content opens (`panel_window`): requests Windows 11's rounded corners on the popup, and
+/// over a taskbar at the bottom, keeps its bottom edge put as its height follows the content.
 pub fn panel_opened(window: WindowRef) {
-    let Some(bottom) = PANEL_BOTTOM.with(Cell::get) else { return };
+    let rounded = Cell::new(false);
+    let bottom = PANEL_BOTTOM.with(Cell::get);
     effect(move || {
         let Some(b) = window.state().map(|state| state.bounds) else { return };
+        if !rounded.replace(true) {
+            platform::windows::round_popup_corners();
+        }
+        let Some(bottom) = bottom else { return };
         let top = bottom - b.size.height.0;
         if (b.origin.y.0 - top).abs() > 0.5 {
             window.set_bounds(WindowFrame { y: Some(px(top)), ..Default::default() });

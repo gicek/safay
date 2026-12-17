@@ -288,6 +288,66 @@ pub fn mica() -> bool {
     *MICA.get_or_init(|| os_numbers().is_some_and(|(major, build)| major > 10 || build >= 22621))
 }
 
+/// Requests Windows 11's rounded corners (`DWMWCP_ROUND`) on the tray panel's popup window.
+/// NSH sets `DWMWA_WINDOW_CORNER_PREFERENCE` to `DWMWCP_DEFAULT` (0), which DWM keeps square for
+/// borderless `WS_POPUP` windows, leaving opaque corners outside the panel's rounded border.
+pub fn round_popup_corners() {
+    if !rounds_corners() {
+        return;
+    }
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWCP_ROUND: i32 = 2;
+    type DwmSetWindowAttribute = unsafe extern "system" fn(HWND, u32, *const core::ffi::c_void, u32) -> i32;
+    struct Context {
+        pid: u32,
+        set: DwmSetWindowAttribute,
+    }
+    unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> i32 {
+        unsafe {
+            let ctx = &*(lparam as *const Context);
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, &mut pid);
+            if pid != ctx.pid {
+                return 1;
+            }
+            let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            let popup = (style & WS_POPUP) != 0 && (style & WS_CAPTION) == 0;
+            let tool = (ex & WS_EX_TOOLWINDOW) != 0;
+            let overlay = (ex & (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE)) != 0;
+            if popup && tool && !overlay {
+                let mut title = [0u16; 16];
+                let len = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
+                if len > 0 && title[..len as usize].iter().copied().eq("Safay".encode_utf16()) {
+                    let preference = DWMWCP_ROUND;
+                    let _ = (ctx.set)(
+                        hwnd,
+                        DWMWA_WINDOW_CORNER_PREFERENCE,
+                        (&preference as *const i32).cast(),
+                        std::mem::size_of::<i32>() as u32,
+                    );
+                }
+            }
+            1
+        }
+    }
+    // SAFETY: `dwmapi.dll` is already loaded by the UI backend; `EnumWindows` calls `visit` synchronously while `ctx`
+    // stays live on the stack.
+    unsafe {
+        let module_name: Vec<u16> = "dwmapi.dll".encode_utf16().chain(Some(0)).collect();
+        let module = GetModuleHandleW(module_name.as_ptr());
+        if module.is_null() {
+            return;
+        }
+        let Some(proc) = GetProcAddress(module, c"DwmSetWindowAttribute".as_ptr().cast()) else {
+            return;
+        };
+        let set: DwmSetWindowAttribute = std::mem::transmute::<_, DwmSetWindowAttribute>(proc);
+        let ctx = Context { pid: GetCurrentProcessId(), set };
+        EnumWindows(Some(visit), (&ctx as *const Context) as LPARAM);
+    }
+}
+
 fn supports_windows(version: Option<(u32, u32)>) -> bool {
     match version {
         Some((major, build)) => major > 10 || major == 10 && build >= MIN_BUILD,
