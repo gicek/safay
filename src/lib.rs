@@ -204,7 +204,8 @@ impl safay_app::session::Clock for FixtureClock {
 fn surface_root(s: Store, content: impl IntoElement) -> impl IntoElement {
     // macOS with transparency: the Settings window shows its material through the sidebar (its pages paint their own
     // backgrounds), and the menu bar panel its glass.
-    let see_through = move || matches!(s.surface, Surface::Settings | Surface::Panel) && chrome::transparency();
+    let see_through =
+        move || matches!(s.surface, Surface::Settings | Surface::Panel) && chrome::look() == chrome::Look::Mac && chrome::transparency();
     view()
         .flex_1()
         .font_family("system-ui")

@@ -31,6 +31,10 @@ pub(crate) fn hide_title_bar(height: Option<Points>, controls: Option<Point<Poin
         let material = if chrome::transparency() { nsh_core::desktop::Backdrop::Sidebar } else { nsh_core::desktop::Backdrop::None };
         attributes.backdrop = Some(material);
     }
+    if look() == Look::Windows && chrome::windows_mica() {
+        let material = if chrome::transparency() { nsh_core::desktop::Backdrop::Window } else { nsh_core::desktop::Backdrop::None };
+        attributes.backdrop = Some(material);
+    }
     native_window().set(attributes);
 }
 
@@ -74,7 +78,8 @@ pub fn main_content(controller: Arc<Controller>, fixture: bool) -> impl IntoElem
     effect(move || {
         let locked = s.ready.get() && !s.unlocked() && s.projection.with(|p| p.exists);
         let system = locked && look() == Look::Mac;
-        let height = (!system).then(chrome::toolbar_height);
+        // Windows: the caption row above the sidebar and the content (`windows_caption_row`).
+        let height = (!system).then(|| if look() == Look::Windows { chrome::WINDOWS_CAPTION_HEIGHT } else { chrome::toolbar_height() });
         // The traffic lights sit centered in the toolbar row, their left edge at `chrome::traffic_lights_x`.
         #[cfg(target_os = "macos")]
         let controls = height.filter(|_| look() == Look::Mac).map(|h| {
@@ -149,13 +154,19 @@ pub fn main_content(controller: Arc<Controller>, fixture: bool) -> impl IntoElem
             s.open_sheet(sheet)
         }
     });
+    let main = current_window();
+    // Windows, maximized: DWM draws caption buttons of its own wherever the backdrop shows, a couple of pixels off the
+    // window's, so the window paints its ground then.
+    let maximized = move || main.state().is_some_and(|w| w.mode == nsh_core::desktop::WindowMode::Maximized);
     view()
         .flex_1()
         .font_family("system-ui")
         .font_weight(FontWeight::NORMAL)
         .text_size(px(13.0))
-        // macOS, unlocked: clear, so the sidebar shows the window's material; the content column is opaque itself.
+        // macOS and Windows on Mica, unlocked: clear, so the sidebar (and Windows' caption row) shows the window's
+        // material, one ground with no seam; the content is opaque itself.
         .bg(move || match look() {
+            Look::Windows if s.unlocked() && chrome::transparency() && !maximized() => tok("chrome").opacity(0.0),
             Look::Windows => tok("chrome"),
             Look::Mac if s.unlocked() && chrome::transparency() => theme().background.opacity(0.0),
             _ => theme().background,
@@ -244,6 +255,9 @@ fn app_menu(s: Store, unlocked: bool) {
 }
 
 fn unlocked(s: Store) -> impl IntoElement {
+    if look() == Look::Windows {
+        return windows_unlocked(s).into_element();
+    }
     view()
         .flex_1()
         .flex_row()
@@ -259,6 +273,35 @@ fn unlocked(s: Store) -> impl IntoElement {
                 .bg(move || if look() == Look::Mac { theme().background } else { theme().background.opacity(0.0) })
                 .child(when(chrome::transparency, move || toolbar(s)).otherwise(move || toolbar(s)))
                 .child(content_layer(s, pages::accounts::page(s))),
+        )
+        .into_element()
+}
+
+/// Windows: two rows, as Windows 11's own apps. The caption row (the app's mark and name, the system's caption buttons)
+/// spans the window; under it, the sidebar and a rounded content layer that holds the toolbar. The caption row and the
+/// sidebar paint nothing: both show the window's one ground, so they meet without a seam.
+fn windows_unlocked(s: Store) -> impl IntoElement {
+    view()
+        .flex_1()
+        .child(
+            view()
+                .h(px(chrome::WINDOWS_CAPTION_HEIGHT))
+                .flex_row()
+                .items_center()
+                .gap(px(12.0))
+                .pl(px(14.0))
+                .pr(move || px(title_bar().right.0))
+                .window_drag(true)
+                .child(windows_mark())
+                .child(text("Safay").text_size(px(12.0))),
+        )
+        .child(
+            view()
+                .flex_1()
+                .min_h(px(0.0))
+                .flex_row()
+                .child(when(move || s.sidebar.get() && window().width.0 >= 640.0, move || sidebar_column(s)))
+                .child(content_layer(s, view().flex_1().min_h(px(0.0)).child(toolbar(s)).child(pages::accounts::page(s)))),
         )
 }
 
@@ -294,7 +337,7 @@ fn sidebar_column(s: Store) -> impl IntoElement {
             Look::Mac if clear => theme().background.opacity(0.0),
             Look::Mac if floating => theme().background,
             Look::Mac => tok("sidebar-plain"),
-            Look::Windows => tok("chrome"),
+            Look::Windows => tok("chrome").opacity(0.0),
             Look::Linux => theme().sidebar,
         })
         // Finder's on macOS 27: a hairline (one device pixel at 2x).
@@ -331,10 +374,10 @@ fn sidebar_column(s: Store) -> impl IntoElement {
         )
 }
 
-/// The Windows title-bar mark: the same rounded plate as the taskbar icon (`scripts/windows_icons.py`), at the title
-/// row's size.
+/// The Windows caption row's mark: the same rounded plate as the taskbar icon (`scripts/windows_icons.py`), at the
+/// system's 16 pt.
 fn windows_mark() -> impl IntoElement {
-    image(asset!("windows/mark.png")).size(px(20.0))
+    image(asset!("windows/mark.png")).size(px(16.0))
 }
 
 /// macOS: the traffic lights live here. Windows: the app's icon and name. Linux: a header bar title.
@@ -348,10 +391,6 @@ fn sidebar_header(s: Store) -> impl IntoElement {
         .window_drag(true)
         .pl(move || px(if look() == Look::Mac { (title_bar().left.0 - chrome::sidebar_inset()).max(12.0) } else { 14.0 }))
         .pr(px(8.0))
-        .child(when(
-            || look() == Look::Windows,
-            || view().flex_row().items_center().gap(px(10.0)).child(windows_mark()).child(text("Safay").text_size(px(12.0))),
-        ))
         .child(when(|| look() == Look::Linux, || text("Safay").text_size(px(13.0)).font_weight(FontWeight::BOLD)))
         .child(spacer())
         .gap(px(2.0))
@@ -382,7 +421,11 @@ fn toolbar(s: Store) -> impl IntoElement {
         .h(px(chrome::toolbar_height()))
         .flex_row()
         .items_center()
-        .gap(px(if look() == Look::Mac { 7.0 } else { 10.0 }))
+        .gap(px(match look() {
+            Look::Mac => 7.0,
+            Look::Windows => 8.0,
+            Look::Linux => 10.0,
+        }))
         .window_drag(true)
         .pl(move || {
             px(if collapsed() {
@@ -393,7 +436,14 @@ fn toolbar(s: Store) -> impl IntoElement {
                 16.0
             })
         })
-        .pr(move || px(title_bar().right.0 + if look() == Look::Mac { 7.5 } else { 12.0 }))
+        // Windows: the caption buttons are in the row above.
+        .pr(move || {
+            px(match look() {
+                Look::Mac => title_bar().right.0 + 7.5,
+                Look::Windows => 16.0,
+                Look::Linux => title_bar().right.0 + 12.0,
+            })
+        })
         .child(when(collapsed, move || tool_toggle(s)))
         .child(
             heading(
@@ -421,7 +471,8 @@ fn toolbar(s: Store) -> impl IntoElement {
 }
 
 fn view_picker(s: Store) -> impl IntoElement {
-    let mac = look() == Look::Mac;
+    // macOS and Windows: a capsule of round segments.
+    let mac = look() != Look::Linux;
     let seg = move |cards: bool, glyph: Icon| {
         nsh_base::button()
             .accessibility_label(move || Some(s.label(if cards { "Cards" } else { "List" })))
@@ -455,12 +506,21 @@ fn view_picker(s: Store) -> impl IntoElement {
         .window_drag(false)
         .flex_row()
         .px(px(3.0))
-        .py(px(if mac { (GLASS - 28.0) / 2.0 } else { 3.0 }))
-        .rounded(px(if mac { GLASS / 2.0 } else { chrome::control_radius(false) + 2.0 }))
+        // Windows: inside the 1 pt stroke.
+        .py(px(match look() {
+            Look::Mac => (GLASS - 28.0) / 2.0,
+            Look::Windows => (toolbar_control() - 2.0 - 28.0) / 2.0,
+            Look::Linux => 3.0,
+        }))
+        .rounded(px(if mac { toolbar_control() / 2.0 } else { chrome::control_radius(false) + 2.0 }))
         .bg(move || theme().background.opacity(0.0))
-        .apply(|e| if mac { glass_surface(e) } else { e })
-        .border(px(if mac { 0.0 } else { 1.0 }))
+        .border(px(if look() == Look::Mac { 0.0 } else { 1.0 }))
         .border_color(move || tok("separator"))
+        .apply(|e| match look() {
+            Look::Mac => glass_surface(e),
+            Look::Windows => fluent_control(e),
+            Look::Linux => e,
+        })
         .child(seg(false, Icon::List))
         .child(seg(true, Icon::Grid))
 }
@@ -503,19 +563,32 @@ fn search_field(s: Store) -> impl IntoElement {
         field.w(move || px(if window().width.0 >= 960.0 { 240.0 } else { 180.0 }))
     };
     field
-        .h(px(if mac { GLASS } else { 32.0 }))
+        .h(px(toolbar_control()))
         .flex_row()
         .items_center()
         .gap(px(6.0))
-        .pl(px(if mac { 7.0 } else { 12.0 }))
+        .pl(px(match look() {
+            Look::Mac => 7.0,
+            Look::Windows => 14.0,
+            Look::Linux => 12.0,
+        }))
         .pr(px(12.0))
-        .rounded(px(if mac { GLASS / 2.0 } else { chrome::control_radius(false) }))
+        .rounded(px(if look() == Look::Linux { chrome::control_radius(false) } else { toolbar_control() / 2.0 }))
         .bg(move || tok("input-bg"))
-        .apply(|e| if mac { glass_surface(e) } else { e })
         .border(px(if mac { 0.0 } else { 1.0 }))
         .border_color(move || tok("input"))
+        .apply(|e| match look() {
+            Look::Mac => glass_surface(e),
+            Look::Windows => fluent_control(e),
+            Look::Linux => e,
+        })
         // macOS: a search field in a toolbar shows no ring of its own, as the system's; the caret says it has focus.
-        .focus_within(move |st| if mac { st } else { st.border_color(move || theme().ring) })
+        // Windows: Fluent's accent line along the bottom.
+        .focus_within(move |st| match look() {
+            Look::Mac => st,
+            Look::Windows => st.border_b_color(move || theme().ring),
+            Look::Linux => st.border_color(move || theme().ring),
+        })
         .text_color(move || theme().muted_foreground)
         .child(crate::icons::symbol_weight(Icon::Search, if mac { 13.5 } else { 13.0 }, if mac { 0.23 } else { 0.0 }, move || {
             theme().muted_foreground
@@ -600,8 +673,21 @@ fn add_button(s: Store) -> impl IntoElement {
             .on_press(move || s.open_sheet(Sheet::Add))
             .child(crate::icons::icon_bold(Icon::Plus).size(px(18.0)))
             .into_element(),
-        Look::Windows => {
-            push_button(move || s.label("Add"), Kind::Primary, false).on_press(move || s.open_sheet(Sheet::Add)).into_element()
-        }
+        // Windows: a round accent button with the glyph only, as macOS's, at the toolbar's 36 pt.
+        Look::Windows => nsh_base::button()
+            .accessibility_label(move || Some(s.label("Add")))
+            .size(px(toolbar_control()))
+            .rounded_full()
+            .items_center()
+            .justify_center()
+            .bg(move || theme().primary)
+            .text_color(move || theme().primary_foreground)
+            .shadow([soft_shadow(1.0, 2.0, 0.18)])
+            .hover(|st| st.opacity(0.9))
+            .focus(focus_ring)
+            .active(|st| st.opacity(0.8))
+            .on_press(move || s.open_sheet(Sheet::Add))
+            .child(crate::icons::icon_bold(Icon::Plus).size(px(18.0)))
+            .into_element(),
     }
 }

@@ -167,7 +167,7 @@ pub const GLASS: f32 = 38.0;
 /// macOS 26 and later: toolbar controls are Liquid Glass, as the system's toolbar items; earlier releases draw the
 /// glass-colored capsule with `glass_shadow`.
 pub fn liquid_glass() -> bool {
-    chrome::transparency() && os_version().0 >= 26
+    look() == Look::Mac && chrome::transparency() && os_version().0 >= 26
 }
 /// `.apply(f)`: a builder step chosen at run time, kept in the chain.
 pub trait Apply: Sized {
@@ -176,6 +176,18 @@ pub trait Apply: Sized {
     }
 }
 impl<T> Apply for T {}
+/// Windows: a toolbar capsule as Fluent draws a control: a faint fill, a hairline stroke, a little darker at the bottom.
+pub fn fluent_control<E: Styled>(e: E) -> E {
+    e.bg(move || tok("control")).border_1().border_color(move || tok("control-stroke")).border_b_color(move || tok("control-stroke-bottom"))
+}
+/// The toolbar's control height: 38 pt glass on macOS, 36 pt capsules on Windows, 32 pt on Linux.
+pub fn toolbar_control() -> f32 {
+    match look() {
+        Look::Mac => GLASS,
+        Look::Windows => 36.0,
+        Look::Linux => 32.0,
+    }
+}
 /// A toolbar capsule's surface: Liquid Glass where the system has it, else the glass-colored fill and its shadow.
 pub fn glass_surface<E: Styled>(e: E) -> E {
     if liquid_glass() {
@@ -187,14 +199,19 @@ pub fn glass_surface<E: Styled>(e: E) -> E {
 /// Toolbar capsule (macOS 26 glass button; a quiet ghost button elsewhere).
 pub fn tool_button(label: impl Fn() -> SharedString + 'static, glyph: Icon) -> nsh_base::ButtonElement {
     let mac = look() == Look::Mac;
+    let round = look() != Look::Linux;
     button()
         .accessibility_label(move || Some(label()))
-        .size(px(if mac { GLASS } else { 32.0 }))
+        .size(px(toolbar_control()))
         .items_center()
         .justify_center()
-        .rounded(px(if mac { GLASS / 2.0 } else { chrome::control_radius(false) }))
+        .rounded(px(if round { toolbar_control() / 2.0 } else { chrome::control_radius(false) }))
         .bg(move || theme().background.opacity(0.0))
-        .apply(|e| if mac { glass_surface(e) } else { e })
+        .apply(|e| match look() {
+            Look::Mac => glass_surface(e),
+            Look::Windows => fluent_control(e),
+            Look::Linux => e,
+        })
         .text_color(move || theme().foreground)
         .hover(|s| s.bg(move || tok("hover")))
         .focus(focus_ring)

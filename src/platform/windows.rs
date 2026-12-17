@@ -282,6 +282,12 @@ pub fn rounds_corners() -> bool {
     *ROUNDED.get_or_init(|| os_numbers().is_some_and(|(major, build)| major > 10 || build >= 22000))
 }
 
+/// Windows 11 22H2 (build 22621) and later, whose windows can stand on Mica (`DWMWA_SYSTEMBACKDROP_TYPE`).
+pub fn mica() -> bool {
+    static MICA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *MICA.get_or_init(|| os_numbers().is_some_and(|(major, build)| major > 10 || build >= 22621))
+}
+
 fn supports_windows(version: Option<(u32, u32)>) -> bool {
     match version {
         Some((major, build)) => major > 10 || major == 10 && build >= MIN_BUILD,

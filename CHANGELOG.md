@@ -11,11 +11,13 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
   user, without an idle timer.
 - **Code time** (desktop): on a computer whose clock isn't synchronized, check it against Cloudflare's time in
   Settings → Advanced and choose to make codes with the corrected time. The check runs only when you press Check Time.
-- **Transparency** (macOS): the sidebar, toolbar and menu bar panel let the desktop show through the system's glass; turn
-  it off with "Transparency Effects" in Settings → General.
+- **Transparency**: on macOS, the sidebar, toolbar and menu bar panel let the desktop show through the system's glass;
+  on Windows 11, the window stands on Mica. Turn it off with "Transparency Effects" in Settings → General.
 
 ### Changed
 
+- **Windows**: the window buttons have a row of their own, so the toolbar keeps its round, icon-only controls at the top
+  right.
 - The Safay website has a dedicated social sharing preview featuring the desktop and iPhone apps.
 
 ### Security

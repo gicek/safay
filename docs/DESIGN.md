@@ -12,18 +12,22 @@ through `chrome::look()`, which affects appearance only — never capabilities. 
 
 | | macOS (`theme.json`) | Windows (`theme-windows.json`) | Linux (`theme-linux.json`) |
 |---|---|---|---|
-| Title bar | Hidden; a 52 pt toolbar row with the traffic lights over the sidebar | 48 pt, system caption buttons on the right | 46 pt header bar, window buttons where GTK reports them; the toolbar title names the scope ("All") and the add button is a 32 pt accent icon |
-| Sidebar | 210 pt over the system's sidebar material; floating Liquid Glass on macOS 26, flush on 15 and earlier and on 27 and later; accent-filled selection | 240 pt, Mica tone, 3 pt accent bar on the selection | 220 pt, flush |
-| Controls | 30/36 pt, radius 6/8 | 32 pt, radius 4 | 34/38 pt, radius 6 |
+| Title bar | Hidden; a 52 pt toolbar row with the traffic lights over the sidebar | Two rows: a 32 pt caption row (mark, name, system caption buttons), then the sidebar beside a rounded content layer that holds the 52 pt toolbar | 46 pt header bar, window buttons where GTK reports them; the toolbar title names the scope ("All") and the add button is a 32 pt accent icon |
+| Sidebar | 210 pt over the system's sidebar material; floating Liquid Glass on macOS 26, flush on 15 and earlier and on 27 and later; accent-filled selection | 240 pt, on the same ground as the caption row (no seam); 3 pt accent bar on the selection | 220 pt, flush |
+| Controls | 30/36 pt, radius 6/8; toolbar 38 pt glass | 32 pt, radius 4; toolbar 36 pt icon-only circles and capsules with a Fluent stroke | 34/38 pt, radius 6 |
 | Settings | Separate 760 × 520 window (⌘,) | Dialog over the main window | Dialog over the main window, titled in its sidebar |
 | Dialog titles | Leading edge | Leading edge | Leading edge, as the alerts' |
 
-## Transparency (macOS)
+## Transparency
 
-Settings → General → "Transparency Effects" (on by default, `chrome::transparency`) controls every see-through surface:
-the main and Settings windows' sidebar material, Liquid Glass on toolbar controls and the floating sidebar (macOS 26 and
-later), and the menu bar panel's glass. Off, each is opaque. Content stays opaque either way. Over the panel's glass,
-hairlines are a wash of the text color and, in dark mode, secondary text is lighter.
+Settings → General → "Transparency Effects" (on by default, `chrome::transparency`) controls every see-through surface.
+Off, each is opaque; content stays opaque either way.
+
+- macOS: the main and Settings windows' sidebar material, Liquid Glass on toolbar controls and the floating sidebar
+  (macOS 26 and later), and the menu bar panel's glass. Over the panel's glass, hairlines are a wash of the text color
+  and, in dark mode, secondary text is lighter.
+- Windows 11 22H2 and later (elsewhere the switch is hidden): Mica under the caption row and the sidebar. A maximized
+  window paints its ground, as DWM then draws caption buttons of its own wherever the backdrop shows.
 
 ## Color and type
 

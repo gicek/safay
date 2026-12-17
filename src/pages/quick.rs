@@ -473,5 +473,9 @@ fn glass_hairline() -> nsh_core::prelude::AdaptiveColor {
 /// The panel's secondary text. Dark, over the see-through glass: a lighter gray (the text color at 70 %), as the
 /// theme's gray sinks into a dark or busy background; otherwise the theme's.
 fn panel_muted() -> nsh_core::prelude::AdaptiveColor {
-    if crate::chrome::transparency() && dark() { theme().foreground.opacity(0.7) } else { theme().muted_foreground }
+    if crate::chrome::look() == crate::chrome::Look::Mac && crate::chrome::transparency() && dark() {
+        theme().foreground.opacity(0.7)
+    } else {
+        theme().muted_foreground
+    }
 }

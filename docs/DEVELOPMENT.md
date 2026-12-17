@@ -232,7 +232,8 @@ on. Without it they use the `[google]` client like macOS.
 
 The "Windows release" and "Linux release" workflows (`.github/workflows/windows-release.yml` and `linux-release.yml`,
 run by hand) build the release packages on GitHub-hosted runners, from scratch without a cache, with the update source as
-their input. Windows packages are not code-signed; `build.rs` embeds the product name and version (`RT_VERSION`) that
+their input. The Windows workflow's `arch` input builds x86_64 on `windows-latest` or aarch64 on `windows-11-arm`, each
+named after its processor. Windows packages are not code-signed; `build.rs` embeds the product name and version (`RT_VERSION`) that
 Explorer shows, and the workflow checks them on `safay.exe` and the setup program.
 
 - Secret `SAFAY_CLOUD_KEYS` (both workflows): the full text of `cloud-keys.toml`, written into the checkout before the

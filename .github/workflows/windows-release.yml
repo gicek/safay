@@ -8,6 +8,13 @@ on:
         type: string
         required: false
         default: https://github.com/gicek/safay/releases/latest/download/latest.json
+      arch:
+        description: Processor the package is built on and for
+        type: choice
+        options:
+          - x86_64
+          - aarch64
+        default: x86_64
 
 permissions:
   contents: read
@@ -15,7 +22,8 @@ permissions:
 jobs:
   build:
     # A release package is built from scratch on a GitHub-hosted runner, never from a cache of an earlier run.
-    runs-on: windows-latest
+    # ARM64 builds natively on GitHub's Windows 11 Arm runner; package.py names the files after the host.
+    runs-on: ${{ inputs.arch == 'aarch64' && 'windows-11-arm' || 'windows-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,7 +89,7 @@ jobs:
         run: |
           $exe = (Resolve-Path "target\release\safay.exe").Path
           python scripts/package.py --release --exe "$exe" --out build/dist
-          $setup = (Resolve-Path "build\dist\Safay-${{ steps.meta.outputs.version }}-windows-x86_64-setup.exe").Path
+          $setup = (Resolve-Path "build\dist\Safay-${{ steps.meta.outputs.version }}-windows-${{ inputs.arch }}-setup.exe").Path
           $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
           $name = $vi.ProductName.Trim()
           $ver = $vi.ProductVersion.Trim()
@@ -94,8 +102,8 @@ jobs:
         run: |
           $version = "${{ steps.meta.outputs.version }}"
           $build = "${{ steps.meta.outputs.build }}"
-          $zipPath = (Resolve-Path "build\dist\Safay-$version-windows-x86_64.zip").Path
-          $setupPath = (Resolve-Path "build\dist\Safay-$version-windows-x86_64-setup.exe").Path
+          $zipPath = (Resolve-Path "build\dist\Safay-$version-windows-${{ inputs.arch }}.zip").Path
+          $setupPath = (Resolve-Path "build\dist\Safay-$version-windows-${{ inputs.arch }}-setup.exe").Path
           $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           $setupHash = (Get-FileHash $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
           $updater = if ("${{ inputs.update_url }}") { "yes" } else { "no" }
@@ -103,11 +111,11 @@ jobs:
           @(
             "VERSION=$version"
             "BUILD=$build"
-            "UPDATE_ARCHIVE=Safay-$version-windows-x86_64.zip"
+            "UPDATE_ARCHIVE=Safay-$version-windows-${{ inputs.arch }}.zip"
             "UPDATE_ARCHIVE_SHA256=$zipHash"
             "UPDATER=$updater"
             "MANIFEST=none"
-            "PACKAGE=Safay-$version-windows-x86_64-setup.exe"
+            "PACKAGE=Safay-$version-windows-${{ inputs.arch }}-setup.exe"
             "PACKAGE_SHA256=$setupHash"
             "SIGNED=no"
           ) | Set-Content -Path $envPath -Encoding utf8
@@ -116,10 +124,10 @@ jobs:
       - name: Upload Windows release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Safay-${{ steps.meta.outputs.version }}-windows-x86_64
+          name: Safay-${{ steps.meta.outputs.version }}-windows-${{ inputs.arch }}
           path: |
-            build/dist/Safay-${{ steps.meta.outputs.version }}-windows-x86_64.zip
-            build/dist/Safay-${{ steps.meta.outputs.version }}-windows-x86_64-setup.exe
+            build/dist/Safay-${{ steps.meta.outputs.version }}-windows-${{ inputs.arch }}.zip
+            build/dist/Safay-${{ steps.meta.outputs.version }}-windows-${{ inputs.arch }}-setup.exe
             build/dist/Safay-${{ steps.meta.outputs.version }}-windows.env
           if-no-files-found: error
           retention-days: 30

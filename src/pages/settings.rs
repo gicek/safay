@@ -415,8 +415,8 @@ fn general(s: Store) -> impl IntoElement {
         .gap(px(22.0))
         .child(section({
             let mut rows = vec![row(s, "Language", None, language).into_element(), row(s, "Appearance", None, appearance).into_element()];
-            // macOS: the windows' materials and Liquid Glass (`chrome::transparency`).
-            if look() == Look::Mac {
+            // macOS's materials and Liquid Glass, Windows' Mica (`chrome::transparency`).
+            if crate::chrome::transparency_supported() {
                 rows.push(
                     row(
                         s,

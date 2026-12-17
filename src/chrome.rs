@@ -20,7 +20,8 @@ pub fn look() -> Look {
 pub fn toolbar_height() -> f32 {
     match look() {
         Look::Mac => 52.0,
-        Look::Windows => 48.0,
+        // Windows: the toolbar row under the 32 pt caption row (`windows_caption_height`).
+        Look::Windows => 52.0,
         Look::Linux => 46.0,
     }
 }
@@ -114,9 +115,14 @@ thread_local! {
     /// window's closing disposes it.
     static TRANSPARENCY: Signal<bool> = nsh_core::element::reactive::create_root(|| signal(true)).1;
 }
-/// Whether macOS surfaces show the system's materials and Liquid Glass (reading subscribes). Never off macOS.
+/// Where Settings offers the switch: macOS, and Windows on Mica (`windows_mica`).
+pub fn transparency_supported() -> bool {
+    look() == Look::Mac || windows_mica()
+}
+/// Whether the windows show the system's materials (reading subscribes): macOS's and Liquid Glass, Windows' Mica.
+/// Never where it is not supported.
 pub fn transparency() -> bool {
-    look() == Look::Mac && TRANSPARENCY.with(|t| t.get())
+    transparency_supported() && TRANSPARENCY.with(|t| t.get())
 }
 /// Takes the stored preference (`Store::apply_preferences`).
 pub fn set_transparency(on: bool) {
@@ -125,4 +131,15 @@ pub fn set_transparency(on: bool) {
             t.set(on)
         }
     });
+}
+
+/// Windows: the caption row above the sidebar and the content, as Windows 11's own apps have: the app's mark and name,
+/// the system's caption buttons.
+pub const WINDOWS_CAPTION_HEIGHT: f32 = 32.0;
+/// Windows 11 22H2 and later: the main window can stand on Mica, seen through the caption row and the sidebar.
+pub fn windows_mica() -> bool {
+    #[cfg(target_os = "windows")]
+    return crate::platform::windows::mica();
+    #[cfg(not(target_os = "windows"))]
+    false
 }
