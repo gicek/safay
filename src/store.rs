@@ -586,7 +586,13 @@ impl Store {
     pub fn focus_search(self) {
         if matches!(self.surface, Surface::Main | Surface::Panel) {
             let r = self.search.get();
-            set_timeout(Duration::from_millis(30), move || r.focus());
+            self.owner.get().run(|| {
+                set_timeout(Duration::from_millis(30), move || {
+                    if self.unlocked() && self.sheet.get().is_none() && self.auth.get().is_none() && self.editing.with(|e| e.is_none()) {
+                        r.focus();
+                    }
+                });
+            });
         }
     }
     pub fn show_toast(self, tone: Tone, text: SharedString) {

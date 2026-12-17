@@ -545,15 +545,19 @@ fn search_field(s: Store) -> impl IntoElement {
             let key = own_window.state().is_some_and(|w| w.focused);
             // Read first: the window losing the keyboard is noted too.
             let was = was_key.replace(key);
-            if key && !was && editing.get() {
-                let editing = editing.clone();
-                set_timeout(std::time::Duration::from_millis(50), move || {
-                    // Unless another field of the window took the focus meanwhile (a dialog's password field).
-                    if editing.get() {
-                        r.blur();
-                        r.focus();
-                    }
-                });
+            if key && !was {
+                if editing.get() {
+                    let editing = editing.clone();
+                    set_timeout(std::time::Duration::from_millis(50), move || {
+                        // Unless another field of the window took the focus meanwhile (a dialog's password field).
+                        if editing.get() {
+                            r.blur();
+                            r.focus();
+                        }
+                    });
+                } else {
+                    s.focus_search();
+                }
             }
         }
     });

@@ -124,6 +124,7 @@ pub fn sidebar(s: Store) -> impl IntoElement {
                                 s.trash.set(false);
                                 s.category.set(None);
                                 s.refresh();
+                                s.focus_search();
                             }),
                         )
                         .child(categories(s, r))
@@ -208,6 +209,7 @@ fn overdue_row(s: Store) -> impl IntoElement {
         s.trash.set(false);
         s.category.set(Some(id));
         s.refresh();
+        s.focus_search();
     })
 }
 /// The category rows, their own block as the drag container: dropping inside it saves the order; on the header, "All"
@@ -270,6 +272,7 @@ fn category_row(s: Store, r: Reorder, cat: ReadSignal<safay_app::session::Catego
                         s.trash.set(false);
                         s.category.set(Some(id()));
                         s.refresh();
+                        s.focus_search();
                     }),
             )
             .on_context_menu(move |e: &ContextMenuEvent| {
