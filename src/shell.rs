@@ -411,7 +411,7 @@ fn sidebar_button(s: Store, label: &'static str, glyph: Icon, press: impl Fn() +
         .text_color(move || theme().foreground.opacity(0.75))
         .hover(|st| st.bg(move || tok("hover")))
         .active(|st| st.bg(move || tok("pressed")).scale(0.95))
-        .focus(focus_ring)
+        .focus_visible(focus_ring)
         .child(crate::icons::symbol(glyph, 17.0, move || theme().foreground.opacity(0.75)))
         .on_press(press)
 }
@@ -489,7 +489,7 @@ fn view_picker(s: Store) -> impl IntoElement {
                 st.bg(move || if s.cards.get() == cards { tok("pressed") } else { tok("hover") }).text_color(move || theme().foreground)
             })
             .active(|st| st.bg(move || tok("pressed")).scale(0.95))
-            .focus(focus_ring)
+            .focus_visible(focus_ring)
             .on_press(move || s.update_preferences(move |p| p.cards = cards))
             .child(crate::icons::symbol_weight(
                 glyph,
@@ -651,7 +651,7 @@ fn add_button(s: Store) -> impl IntoElement {
                 }
             })
             .hover(|st| st.opacity(0.92))
-            .focus(|st| st.border_2().border_color(move || theme().ring))
+            .focus_visible(|st| st.border_2().border_color(move || theme().ring))
             .active(|st| st.scale(0.95))
             .on_press(move || s.open_sheet(Sheet::Add))
             .child(crate::icons::icon_bold(Icon::Plus).size(px(22.0)))
@@ -667,7 +667,7 @@ fn add_button(s: Store) -> impl IntoElement {
             .bg(move || theme().primary)
             .text_color(move || theme().primary_foreground)
             .hover(|st| st.opacity(0.9))
-            .focus(focus_ring)
+            .focus_visible(focus_ring)
             .active(|st| st.scale(0.95))
             .on_press(move || s.open_sheet(Sheet::Add))
             .child(crate::icons::icon_bold(Icon::Plus).size(px(18.0)))
@@ -683,7 +683,7 @@ fn add_button(s: Store) -> impl IntoElement {
             .text_color(move || theme().primary_foreground)
             .shadow([soft_shadow(1.0, 2.0, 0.18)])
             .hover(|st| st.opacity(0.9))
-            .focus(focus_ring)
+            .focus_visible(focus_ring)
             .active(|st| st.opacity(0.8))
             .on_press(move || s.open_sheet(Sheet::Add))
             .child(crate::icons::icon_bold(Icon::Plus).size(px(18.0)))

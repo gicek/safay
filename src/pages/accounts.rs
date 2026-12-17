@@ -70,7 +70,7 @@ fn sidebar_row(
                 st.bg(move || tok("hover"))
             }
         })
-        .focus(focus_ring)
+        .focus_visible(focus_ring)
         .active(|st| st.scale(0.98))
         .on_press(move || s.controller.get().activity())
         .child(when(
@@ -700,7 +700,7 @@ fn card(s: Store, r: Reorder, row: Memo<Option<Row>>, ghost: bool) -> impl IntoE
                 st.border_color(move || if target() { tok("code-accent").opacity(0.58) } else { tok("card-hover-border") })
                     .bg(move || tok("card-hover"))
             })
-            .focus(|st| st.border_color(move || theme().ring))
+            .focus_visible(|st| st.border_color(move || theme().ring))
             .active(|st| st.scale(0.99))
             .child(identity(s, row, 30.0, 11.5, hovered, !ghost).h(px(30.0)))
             .child(
@@ -755,7 +755,7 @@ fn list_row(s: Store, r: Reorder, row: Memo<Option<Row>>, index: impl Fn() -> us
                     }
                 })
                 .shadow(if ghost { vec![soft_shadow(4.0, 20.0, 0.18)] } else { vec![] })
-                .focus(focus_ring)
+                .focus_visible(focus_ring)
                 .child(identity(s, row, 34.0, 12.0, hovered, false).flex_1())
                 .child(copied_label(s, row))
                 .child(view().w(px(118.0)).items_end().child(code_text(row, 19.0)))

@@ -70,7 +70,7 @@ pub fn push_button(label: impl Fn() -> SharedString + 'static, kind: Kind, large
             _ => s.bg(move || tok("hover")),
         })
         .active(move |s| s.scale(if large { 0.98 } else { 0.96 }).opacity(0.85))
-        .focus(|s| s.border_color(move || theme().ring))
+        .focus_visible(|s| s.border_color(move || theme().ring))
         .disabled_style(move |s| {
             match kind {
                 // Disabled primary: a quiet gray fill, not a faded accent.
@@ -100,7 +100,7 @@ pub fn link_button(label: impl Fn() -> SharedString + 'static, size: f32) -> nsh
     button()
         .accessibility_label(move || Some(name()))
         .active(|st| st.opacity(0.7))
-        .focus(|st| st.opacity(0.8))
+        .focus_visible(|st| st.opacity(0.8))
         .child(text(move || label()).text_size(px(size)).text_color(move || tok("code-accent")))
 }
 /// A 30×30 borderless glyph button with an accessible name.
@@ -117,7 +117,7 @@ pub fn icon_button_with(label: impl Fn() -> SharedString + 'static, glyph: AnyEl
         .rounded(px(chrome::control_radius(false)))
         .text_color(move || theme().muted_foreground)
         .hover(|s| s.bg(move || tok("hover")).text_color(move || theme().foreground))
-        .focus(|s| s.bg(move || theme().accent).text_color(move || theme().accent_foreground))
+        .focus_visible(|s| s.bg(move || theme().accent).text_color(move || theme().accent_foreground))
         .active(|s| s.bg(move || tok("pressed")).scale(0.94))
         .disabled_style(|s| s.opacity(0.4))
         .child(glyph)
@@ -214,7 +214,7 @@ pub fn tool_button(label: impl Fn() -> SharedString + 'static, glyph: Icon) -> n
         })
         .text_color(move || theme().foreground)
         .hover(|s| s.bg(move || tok("hover")))
-        .focus(focus_ring)
+        .focus_visible(focus_ring)
         .active(|s| s.bg(move || tok("pressed")).scale(0.95))
         .child(crate::icons::symbol_weight(glyph, if mac { 17.0 } else { 16.0 }, if mac { 0.23 } else { 0.0 }, move || {
             tok("glass-foreground")
@@ -263,7 +263,7 @@ pub fn soft_shadow(y: f32, blur: f32, alpha: f32) -> BoxShadow {
         ..Default::default()
     }
 }
-/// The keyboard focus state: `.focus(focus_ring)` draws a 1pt ring in the theme's ring color inside the element's edge.
+/// The keyboard focus state: `.focus_visible(focus_ring)` draws a 1pt ring in the theme's ring color inside the element's edge.
 /// A ring is a solid shadow that takes no space, so focusing never moves or shrinks anything (a border added on focus
 /// took 2pt from the width and truncated tight labels, as a segment's "Scan QR Code").
 pub fn focus_ring(s: nsh_core::element::StyleRefinement) -> nsh_core::element::StyleRefinement {
@@ -780,7 +780,7 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
                         st
                     }
                 })
-                .focus(focus_ring)
+                .focus_visible(focus_ring)
                 .on_press(move || change(v))
                 .child(when(
                     move || !mac && value() == v,

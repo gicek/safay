@@ -224,7 +224,7 @@ fn unlocked(s: Store) -> impl IntoElement {
                                 .gap(px(10.0))
                                 .rounded(px(7.0))
                                 .bg(move || if lit() { tok("code-accent").opacity(0.16) } else { theme().background.opacity(0.0) })
-                                .focus(|st| st.bg(move || tok("code-accent").opacity(0.16)))
+                                .focus_visible(|st| st.bg(move || tok("code-accent").opacity(0.16)))
                                 .active(|st| st.opacity(0.8))
                                 .on_press(move || s.copy(id()))
                                 .child(badge_with_icon(
@@ -361,7 +361,7 @@ fn footer_button(label: impl Fn() -> SharedString + 'static) -> nsh_base::Button
         .rounded(px(7.0))
         .text_color(panel_muted)
         .hover(|st| st.bg(move || tok("hover")))
-        .focus(|st| st.bg(move || tok("hover")))
+        .focus_visible(|st| st.bg(move || tok("hover")))
 }
 fn footer(s: Store, capture_after_unlock: Signal<bool>) -> impl IntoElement {
     view().child(view().h(px(1.0)).bg(glass_hairline)).child(

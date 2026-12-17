@@ -144,7 +144,7 @@ fn touch_id_button(s: Store, panel: bool) -> impl IntoElement {
                 .text_color(move || tok("touchid"))
                 .hover(|st| st.scale(1.08))
                 .active(|st| st.scale(0.96))
-                .focus(|st| st.border_color(move || theme().ring))
+                .focus_visible(|st| st.border_color(move || theme().ring))
                 .on_press(move || s.unlock_touch_id())
                 // Fills the circle as the system's Touch ID prompt does.
                 .child(view().bind_motion(&breath).child(crate::icons::touch_id_glyph(size * 0.7)))
@@ -516,7 +516,7 @@ fn choice_card(
                 .duration(CHOICE_FADE_MS)
                 .ease_out()
                 .hover(|st| st.shadow([soft_shadow(8.0, 18.0, 0.10)]))
-                .focus(|st| st.border_color(move || theme().ring))
+                .focus_visible(|st| st.border_color(move || theme().ring))
                 .active(move |st| if still { st } else { st.scale(0.985) })
                 .child(
                     view()
@@ -572,7 +572,7 @@ fn task_panel(
                         .justify_center()
                         .hover(|st| st.bg(move || tok("hover")))
                         .active(|st| st.bg(move || tok("pressed")).scale(0.94))
-                        .focus(focus_ring)
+                        .focus_visible(focus_ring)
                         .disabled(move || s.busy.get())
                         .on_press(move || {
                             s.error.set(None);
@@ -1107,7 +1107,7 @@ pub fn drop_zone(s: Store, label: &'static str) -> impl IntoElement {
                 .border_color(move || if over.get() { tok("code-accent") } else { theme().muted_foreground.opacity(0.3) })
                 .bg(move || if over.get() { tok("code-accent").opacity(0.08) } else { theme().background.opacity(0.0) })
                 .hover(|st| st.bg(move || tok("hover")))
-                .focus(|st| st.border_color(move || theme().ring))
+                .focus_visible(|st| st.border_color(move || theme().ring))
                 .text_color(move || theme().muted_foreground)
                 .child(crate::icons::symbol_weight(Icon::Download, 30.0, -0.4, move || theme().muted_foreground))
                 .child(text(move || s.label(label)).text_size(px(12.5)).text_center())

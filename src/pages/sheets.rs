@@ -347,7 +347,7 @@ fn advanced(s: Store) -> impl IntoElement {
                 .items_center()
                 .gap(px(8.0))
                 .on_press(move || s.form.update(|f| f.advanced = !f.advanced))
-                .focus(|st| st.opacity(0.7))
+                .focus_visible(|st| st.opacity(0.7))
                 // An 11pt semibold chevron.right, turned 90° when open.
                 .child(view().rotate(move || if open() { std::f32::consts::FRAC_PI_2 } else { 0.0 }).child(crate::icons::symbol_weight(
                     Icon::ChevronRight,
@@ -862,7 +862,7 @@ fn source_card(
         .border(move || px(if over() { 1.5 } else { 1.0 }))
         .border_color(move || if over() { tok("code-accent").opacity(0.8) } else { tok("separator").opacity(0.6) })
         .hover(|st| st.bg(move || if enabled() { theme().foreground.opacity(0.07) } else { theme().foreground.opacity(0.04) }))
-        .focus(|st| st.border_color(move || theme().ring))
+        .focus_visible(|st| st.border_color(move || theme().ring))
         .active(|st| st.scale(0.99))
         .disabled_style(|st| st.opacity(0.6).cursor(Cursor::NotAllowed))
         .child(
@@ -936,7 +936,7 @@ fn detail_sheet(s: Store) -> impl IntoElement {
                                     .rounded(px(8.0))
                                     .px(px(6.0))
                                     .hover(|st| st.bg(move || tok("hover")))
-                                    .focus(focus_ring)
+                                    .focus_visible(focus_ring)
                                     .on_press(move || {
                                         if let Some(id) = id() {
                                             s.copy(id)
@@ -1111,7 +1111,7 @@ fn info_section(s: Store, row: impl Fn() -> Option<safay_app::session::Row> + Co
                     .px(px(6.0))
                     .py(px(2.0))
                     .hover(|st| st.bg(move || tok("hover")))
-                    .focus(focus_ring)
+                    .focus_visible(focus_ring)
                     .on_press(move || {
                         if let Some(r) = row() {
                             category_menu(s, &r)
@@ -1518,7 +1518,7 @@ fn export_tab(s: Store, submit: impl Fn() + Copy + 'static) -> impl IntoElement 
                                 .px(px(12.0))
                                 .h(px(34.0))
                                 .hover(|st| st.bg(move || tok("hover")))
-                                .focus(|st| st.bg(move || theme().accent))
+                                .focus_visible(|st| st.bg(move || theme().accent))
                                 // The box sits in the checkbox's indicator slot; an empty slot would take a gap of its own.
                                 // A checkbox sits 6pt from its label; the label's own parts are 10pt apart.
                                 .indicator(view().mr(px(-4.0)).child(check_box(on)))
@@ -1732,7 +1732,7 @@ pub fn auth_dialog(s: Store) -> impl IntoElement {
                                         .text_color(move || tok("touchid"))
                                         .hover(|st| st.scale(1.08))
                                         .active(|st| st.scale(0.96))
-                                        .focus(|st| st.border_color(move || theme().ring))
+                                        .focus_visible(|st| st.border_color(move || theme().ring))
                                         .on_press(move || s.authorize_touch_id())
                                         .child(crate::icons::touch_id_glyph(19.5))
                                         .child(when(prompting, move || {

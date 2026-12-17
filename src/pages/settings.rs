@@ -41,7 +41,7 @@ pub fn choice(
                 .bg(move || if mac { tok("popup-fill") } else { tok("glass") })
                 .shadow(if mac { vec![] } else { vec![soft_shadow(1.0, 2.0, 0.05)] })
                 .hover(|st| st.border_color(move || tok("input")))
-                .focus(|st| st.border_color(move || theme().ring))
+                .focus_visible(|st| st.border_color(move || theme().ring))
                 .child(
                     text(move || items().into_iter().find(|i| i.value == value()).map(|i| i.title).unwrap_or_default())
                         .number_of_lines(1)
@@ -188,7 +188,7 @@ fn settings_sidebar(s: Store) -> impl IntoElement {
                 }
             })
             .hover(|st| st.bg(move || tok("hover")))
-            .focus(focus_ring)
+            .focus_visible(focus_ring)
             .on_press(move || s.settings_page.set(page))
             .child(view().w(px(22.0)).items_center().child(crate::icons::symbol(glyph, 15.0, move || theme().foreground)))
             .child(text(move || s.label(key)).text_size(px(13.0)))
@@ -550,7 +550,7 @@ fn recorder(s: Store, which: u8) -> impl IntoElement {
             }
         })
         .bg(move || if mac { tok("input-bg") } else { tok("glass") })
-        .focus(|st| st.border_color(move || theme().ring))
+        .focus_visible(|st| st.border_color(move || theme().ring))
         .on_press(move || {
             if s.fixture {
                 return;
