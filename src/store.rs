@@ -1085,7 +1085,7 @@ impl Store {
         self.status.set(None);
         let epoch = self.controller.get().epoch();
         self.task(async move {
-            match crate::scan::select(self.language.get_untracked(), self.known_accounts()).await {
+            match crate::scan::select(self.language.get_untracked(), self.known_accounts(), self.surface == Surface::Main).await {
                 Ok(Some(bytes)) if self.controller.get().epoch() == epoch => self.add_images(vec![bytes]).await,
                 Ok(_) => {}
                 // Windows: a picture of the displays could not be taken.
@@ -1208,7 +1208,7 @@ impl Store {
         }
         let epoch = self.controller.get().epoch();
         self.task(async move {
-            let Ok(Some(bytes)) = crate::scan::select(self.language.get_untracked(), self.known_accounts()).await else { return };
+            let Ok(Some(bytes)) = crate::scan::select(self.language.get_untracked(), self.known_accounts(), false).await else { return };
             if self.controller.get().epoch() != epoch {
                 return;
             }

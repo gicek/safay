@@ -5,7 +5,9 @@
 //! its secret), or marked when the vault already has it; a click on it or its capsule picks it, and a drag picks any
 //! area. Esc cancels. The pick is cut from the same picture,
 //! so what the user saw is what is read. The overlays are non-activating panels, so Safay's other windows stay where
-//! they are and the app in front keeps the keyboard; Esc is a system-wide shortcut while they show.
+//! they are and the app in front keeps the keyboard; Esc is a system-wide shortcut while they show. The main window
+//! hides before the picture, and comes back when the capture started there or that window was in front. On Windows the
+//! overlay draws a white cross: the system crosshair is too dark against the dimming.
 use crate::{
     components::{app_icon, tok},
     i18n::{self, Language},
@@ -44,8 +46,9 @@ enum Outcome {
 pub type Known = Arc<dyn Fn(&str) -> Vec<bool> + Send + Sync>;
 
 /// Lets the user pick a QR code on screen: the picked area as a PNG for the QR reader, `None` when they canceled. Falls
-/// back to the system's interactive screenshot when the displays cannot be pictured.
-pub async fn select(language: Language, known: Known) -> Result<Option<Vec<u8>>, Error> {
+/// back to the system's interactive screenshot when the displays cannot be pictured. `from_main` is a capture started
+/// from the main window: that window then comes back when the selection ends.
+pub async fn select(language: Language, known: Known, from_main: bool) -> Result<Option<Vec<u8>>, Error> {
     thread_local! {
         static SHOWING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }
@@ -53,12 +56,12 @@ pub async fn select(language: Language, known: Known) -> Result<Option<Vec<u8>>,
     if SHOWING.with(|s| s.replace(true)) {
         return Ok(None);
     }
-    let result = run(language, known).await;
+    let result = run(language, known, from_main).await;
     SHOWING.with(|s| s.set(false));
     result
 }
 
-async fn run(language: Language, known: Known) -> Result<Option<Vec<u8>>, Error> {
+async fn run(language: Language, known: Known, from_main: bool) -> Result<Option<Vec<u8>>, Error> {
     let screens = displays();
     let bounds: Vec<Rect> = screens
         .iter()
@@ -71,6 +74,10 @@ async fn run(language: Language, known: Known) -> Result<Option<Vec<u8>>, Error>
         #[cfg(target_os = "macos")]
         return screen_capture::capture().await;
     }
+    // Out of the picture, then back if this capture started in the main window or that window was in front.
+    let _main = park_main(from_main).await;
+    // A drag that ends because the overlay closes still has to give the system cursor back.
+    let _cursor = ReleaseCursor;
     let pictured = bounds.clone();
     let shots = blocking(move || screen_capture::snapshot(&pictured)).await.map_err(|_| Error::Storage)??;
     if shots.iter().all(Option::is_none) {
@@ -90,7 +97,7 @@ async fn run(language: Language, known: Known) -> Result<Option<Vec<u8>>, Error>
     crate::desktop::in_root(|| {
         for (i, b) in bounds.iter().enumerate() {
             let (send, closed) = (sender.clone(), sender.clone());
-            let (codes, area, hud, top) = (codes[i], (b.w, b.h), i == under, tops[i]);
+            let (codes, area, hud, top, origin) = (codes[i], (b.w, b.h), i == under, tops[i], (b.x, b.y));
             let mut attributes = WindowAttributes::default();
             attributes.frame = Some(WindowFrameStyle::None);
             attributes.level = Some(WindowLevel::AboveDock);
@@ -110,7 +117,7 @@ async fn run(language: Language, known: Known) -> Result<Option<Vec<u8>>, Error>
                     .default_position(WindowPosition::At(point(px(b.x), px(b.y))))
                     .attributes(attributes)
                     .on_open_change(move |_| drop(closed.send(Outcome::Cancel)))
-                    .content(move || overlay(i, area, top, codes, hud, language, send.clone())),
+                    .content(move || overlay(i, area, top, origin, codes, hud, language, send.clone())),
             );
             if let Some(opened) = opened {
                 if hud {
@@ -231,6 +238,71 @@ fn black(alpha: f32) -> nsh_core::Rgba {
 fn white(alpha: f32) -> nsh_core::Rgba {
     nsh_core::Rgba { r: 1.0, g: 1.0, b: 1.0, a: alpha }
 }
+
+/// Hides the main window for the picture. Dropping it brings the window back when the capture started there, or when
+/// the window was in front; a capture from the panel or a shortcut leaves a background window hidden.
+struct ReleaseCursor;
+impl Drop for ReleaseCursor {
+    fn drop(&mut self) {
+        #[cfg(target_os = "windows")]
+        crate::platform::windows::conceal_cursor(false);
+    }
+}
+struct ParkedMain(bool);
+impl Drop for ParkedMain {
+    fn drop(&mut self) {
+        if self.0 {
+            crate::shell::main_ref().focus();
+        }
+    }
+}
+async fn park_main(from_main: bool) -> ParkedMain {
+    let main = crate::shell::main_ref();
+    let state = main.state();
+    let parked = ParkedMain(from_main || state.is_some_and(|s| s.visible && s.focused));
+    if state.is_some_and(|s| s.visible) {
+        main.hide();
+        for _ in 0..30 {
+            if crate::shell::main_ref().state().is_none_or(|s| !s.visible) {
+                break;
+            }
+            wait_frame().await;
+        }
+        // One more frame, so the compositor has dropped the window before the picture.
+        wait_frame().await;
+    }
+    parked
+}
+async fn wait_frame() {
+    let (tx, rx) = mpsc::channel();
+    set_timeout(Duration::from_millis(16), move || {
+        let _ = tx.send(());
+    });
+    let _ = blocking(move || rx.recv()).await;
+}
+
+/// The selection cross: two thin white lines that meet in the middle, as the Windows screenshot cursor does.
+fn crosshair(at: impl Fn() -> (f32, f32) + Copy + 'static) -> impl IntoElement {
+    const SPAN: f32 = 15.0;
+    const STROKE: f32 = 1.0;
+    let half = SPAN / 2.0;
+    let bar = move |horizontal: bool| {
+        view()
+            .absolute()
+            .left(px(if horizontal { -half } else { -STROKE / 2.0 }))
+            .top(px(if horizontal { -STROKE / 2.0 } else { -half }))
+            .w(px(if horizontal { SPAN } else { STROKE }))
+            .h(px(if horizontal { STROKE } else { SPAN }))
+            .bg(|| white(1.0))
+    };
+    view()
+        .absolute()
+        .left(move || px(at().0))
+        .top(move || px(at().1))
+        .pointer_events(PointerEvents::None)
+        .child(bar(true))
+        .child(bar(false))
+}
 /// A rectangle as a key: whole points.
 type Key = (i32, i32, i32, i32);
 /// Each found code's capsule as laid out, by the code's key.
@@ -249,12 +321,23 @@ fn overlay(
     index: usize,
     area: (f32, f32),
     top: f32,
+    origin: (f32, f32),
     codes: Signal<Option<Vec<Found>>>,
     hud: bool,
     language: Language,
     send: Rc<mpsc::Sender<Outcome>>,
 ) -> impl IntoElement {
     let hover = signal(None::<(f32, f32)>);
+    // The cross is drawn, so it has to be there before the pointer moves. `origin` is this display's top left.
+    #[cfg(target_os = "windows")]
+    if let Some((x, y)) = pointer(&[Rect { x: origin.0, y: origin.1, w: area.0, h: area.1 }]) {
+        let local = (x - origin.0, y - origin.1);
+        if local.0 >= 0.0 && local.1 >= 0.0 && local.0 <= area.0 && local.1 <= area.1 {
+            hover.set(Some(local));
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = origin;
     let start = signal(None::<(f32, f32)>);
     let drag = signal(None::<Rect>);
     // Each found code's capsule as laid out, in the overlay's points: it picks the code too.
@@ -285,6 +368,8 @@ fn overlay(
             let picked = drag.get_untracked();
             start.set(None);
             drag.set(None);
+            #[cfg(target_os = "windows")]
+            crate::platform::windows::conceal_cursor(false);
             let (x, y) = (e.page.x.0, e.page.y.0);
             match picked {
                 Some(r) if r.w >= MIN_DRAG && r.h >= MIN_DRAG => drop(send.send(Outcome::Pick(index, r))),
@@ -310,7 +395,8 @@ fn overlay(
     };
     view()
         .flex_1()
-        .cursor(Cursor::Crosshair)
+        // Windows: the system crosshair is too dark on the dimming, so it is hidden and a white one is drawn.
+        .cursor(if cfg!(target_os = "windows") { Cursor::None } else { Cursor::Crosshair })
         .opacity(move || if shown.get() { 1.0_f32 } else { 0.0 })
         .transition_opacity()
         .duration(160.0)
@@ -318,6 +404,9 @@ fn overlay(
         .on_responder_grant(move |e: &ResponderEvent| {
             start.set(Some((e.page.x.0, e.page.y.0)));
             drag.set(None);
+            // The press captures the mouse, and Windows puts the arrow back until the button is up.
+            #[cfg(target_os = "windows")]
+            crate::platform::windows::conceal_cursor(true);
         })
         .on_responder_move(move |e: &ResponderEvent| {
             let p = (e.page.x.0, e.page.y.0);
@@ -332,12 +421,18 @@ fn overlay(
         .on_responder_terminate(move |_: &ResponderEvent| {
             start.set(None);
             drag.set(None);
+            #[cfg(target_os = "windows")]
+            crate::platform::windows::conceal_cursor(false);
         })
         .on_mouse_move(move |e: &MouseEvent| hover.set(Some((e.position.x.0, e.position.y.0))))
         .on_mouse_leave(move |_: &MouseEvent| hover.set(None))
         .child(each(dims, key, |r, _| at(view(), r.get_untracked()).bg(black(0.45)).pointer_events(PointerEvents::None)))
         .child(each(found, |f| key(&f.rect), move |f, _| code_box(f.get_untracked(), hot, capsules, language, pick.clone())))
         .child(when(move || drag.get().is_some(), move || selection(move || drag.get().unwrap_or(whole))))
+        .child(when(
+            move || cfg!(target_os = "windows") && hover.get().is_some() && (start.get().is_some() || (hot().is_none() && !over_cancel())),
+            move || crosshair(move || hover.get().unwrap_or_default()),
+        ))
         .child(when(
             move || hover.get().is_some() && hot().is_none() && !over_cancel(),
             move || badge(move || hover.get().unwrap_or_default()),

@@ -67,7 +67,9 @@ Off, each is opaque; content stays opaque either way.
 - **Select on screen**: every display dims under an overlay that never activates Safay. 2FA QR codes found on screen
   get an accent outline and an "Add <issuer>" capsule ("Already in Safay" when the vault has them); a click on either
   adds the code, and a drag frames any area with viewfinder corners. A badge by the pointer shows a square viewfinder
-  and Safay's name, since macOS keeps the cursor of an app in the background. The desktop card says what Safay found,
+  and Safay's name, since macOS keeps the cursor of an app in the background. On Windows the pointer is a white cross drawn
+  on the overlay; the system crosshair is too dark against the dimming. The main window hides before the picture and
+  comes back when the capture started there, or when that window was in front. The desktop card says what Safay found,
   with "esc Cancel" as a button; anything under the pointer that takes a click lights up.
 - **Desktop notice**: the desktop card with the result's symbol on the app icon, for 2.6 s, never activating Safay or
   taking input (results of on-screen QR selection and launcher copies).

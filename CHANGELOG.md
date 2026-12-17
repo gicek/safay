@@ -16,6 +16,8 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 
 ### Changed
 
+- **Select on Screen**: the main window hides until you finish and returns if you started there or it was in front. On
+  Windows the pointer is a white cross.
 - **Shortcuts** (Windows): the tray panel, the main window and Select QR Code on Screen use Ctrl+Alt+Z, X and A. One you
   recorded yourself stays.
 - **Windows**: the window buttons have a row of their own, so the toolbar keeps its round, icon-only controls at the top

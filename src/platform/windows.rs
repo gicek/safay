@@ -97,17 +97,29 @@ fn foreground_fallback(controller: Arc<Controller>) {
 
 thread_local! {
     static INPUT_CONTROLLER: std::cell::RefCell<Option<Arc<Controller>>> = const { std::cell::RefCell::new(None) };
+    /// While a scan drag holds the mouse, the system cursor stays hidden. Pressing captures the mouse, Windows
+    /// puts the window's arrow back, and it sends no `WM_SETCURSOR` until the button is up.
+    static CONCEAL_CURSOR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Keeps the thread-local input hook of [`track_input`] installed until dropped.
-pub struct InputGuard(HHOOK);
+/// Keeps the thread-local input hooks of [`track_input`] installed until dropped.
+pub struct InputGuard {
+    activity: HHOOK,
+    cursor: HHOOK,
+}
 impl Drop for InputGuard {
     fn drop(&mut self) {
-        if !self.0.is_null() {
-            // SAFETY: handle returned by `SetWindowsHookExW` on this thread.
-            unsafe { UnhookWindowsHookEx(self.0) };
+        unsafe {
+            // SAFETY: handles returned by `SetWindowsHookExW` on this thread.
+            if !self.activity.is_null() {
+                UnhookWindowsHookEx(self.activity);
+            }
+            if !self.cursor.is_null() {
+                UnhookWindowsHookEx(self.cursor);
+            }
         }
         INPUT_CONTROLLER.with(|slot| *slot.borrow_mut() = None);
+        CONCEAL_CURSOR.with(|c| c.set(false));
     }
 }
 
@@ -147,15 +159,58 @@ unsafe extern "system" fn input_hook(code: i32, wparam: WPARAM, lparam: LPARAM) 
 
 /// Counts input delivered to this UI thread's windows (keys, clicks, scrolling, touch/pen) as activity for the
 /// auto-lock timer, as macOS's local event monitor and Linux's capture controller do. Observes no events outside this
-/// process and passes every message on unchanged.
+/// process and passes every message on unchanged. A second hook puts the system cursor back after a scan drag's
+/// press, which Windows replaces with the window's arrow.
 pub fn track_input(controller: Arc<Controller>) -> InputGuard {
     INPUT_CONTROLLER.with(|slot| *slot.borrow_mut() = Some(controller));
-    // SAFETY: thread-local `WH_GETMESSAGE` hook on the current UI thread (`hmod = null`).
-    let hook = unsafe { SetWindowsHookExW(WH_GETMESSAGE, Some(input_hook), std::ptr::null_mut(), GetCurrentThreadId()) };
-    if hook.is_null() {
+    let thread = unsafe { GetCurrentThreadId() };
+    // SAFETY: thread-local hooks on the current UI thread (`hmod = null`).
+    let activity = unsafe { SetWindowsHookExW(WH_GETMESSAGE, Some(input_hook), std::ptr::null_mut(), thread) };
+    let cursor = unsafe { SetWindowsHookExW(WH_CALLWNDPROCRET, Some(cursor_hook), std::ptr::null_mut(), thread) };
+    if activity.is_null() {
         INPUT_CONTROLLER.with(|slot| *slot.borrow_mut() = None);
     }
-    InputGuard(hook)
+    InputGuard { activity, cursor }
+}
+
+/// Hides or restores the system cursor for a scan drag. The hook applies it again after each pointer message,
+/// because the press captures the mouse and Windows does not ask for the cursor again until the button is up.
+pub fn conceal_cursor(hide: bool) {
+    CONCEAL_CURSOR.with(|c| c.set(hide));
+    if hide {
+        unsafe { SetCursor(std::ptr::null_mut()) };
+    }
+}
+
+fn is_cursor_message(message: u32) -> bool {
+    matches!(
+        message,
+        WM_SETCURSOR
+            | WM_MOUSEMOVE
+            | WM_LBUTTONDOWN
+            | WM_LBUTTONUP
+            | WM_LBUTTONDBLCLK
+            | WM_RBUTTONDOWN
+            | WM_RBUTTONUP
+            | WM_MBUTTONDOWN
+            | WM_MBUTTONUP
+            | WM_XBUTTONDOWN
+            | WM_XBUTTONUP
+            | WM_POINTERUPDATE
+            | WM_POINTERDOWN
+            | WM_POINTERUP
+    )
+}
+
+unsafe extern "system" fn cursor_hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if code >= 0 && lparam != 0 && CONCEAL_CURSOR.with(std::cell::Cell::get) {
+        // SAFETY: `WH_CALLWNDPROCRET` passes a pointer to `CWPRETSTRUCT` when `code >= 0`.
+        let message = unsafe { &*(lparam as *const CWPRETSTRUCT) }.message;
+        if is_cursor_message(message) {
+            unsafe { SetCursor(std::ptr::null_mut()) };
+        }
+    }
+    unsafe { CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam) }
 }
 
 /// Hands this launch to the Safay already running (a second launch: the Start menu, a sign-in's callback link) and
@@ -440,7 +495,8 @@ mod tests {
         unsafe { PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE) };
 
         let guard = track_input(controller.clone());
-        assert!(!guard.0.is_null(), "thread-local WH_GETMESSAGE hook must install");
+        assert!(!guard.activity.is_null(), "thread-local WH_GETMESSAGE hook must install");
+        assert!(!guard.cursor.is_null(), "thread-local cursor hook must install");
 
         // Advance to 50s and post a non-input message: activity is not refreshed, so advancing to 65s would lock.
         clock.0.store(50, Ordering::SeqCst);
