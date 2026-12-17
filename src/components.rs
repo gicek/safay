@@ -718,43 +718,83 @@ pub fn segmented<T: Copy + PartialEq + 'static>(
     change: impl Fn(T) + Copy + 'static,
 ) -> impl IntoElement + Styled {
     let mac = look() == Look::Mac;
+    let win = look() == Look::Windows;
     // An inactive window's selected segment is gray with normal text, as AppKit's.
     let focused = chrome::window_active();
     let values: Vec<T> = items.iter().map(|(v, _)| *v).collect();
     let values = std::rc::Rc::new(values);
     // macOS 26: a 24pt capsule, gray track, the selected segment filling its full height, hairlines between unselected ones.
+    // Windows: a recessed track with a raised card for the selected segment and hover feedback on unselected ones.
     view()
         .flex_row()
-        .p(px(if mac { 0.0 } else { 2.0 }))
+        .p(px(if mac {
+            0.0
+        } else if win {
+            3.0
+        } else {
+            2.0
+        }))
         .gap(px(if mac { 0.0 } else { 2.0 }))
-        .rounded(px(if mac { 12.0 } else { chrome::control_radius(false) + 1.0 }))
-        .bg(move || if mac { tok("segment-track") } else { theme().secondary })
+        .rounded(px(if mac {
+            12.0
+        } else if win {
+            6.0
+        } else {
+            chrome::control_radius(false) + 1.0
+        }))
+        .bg(move || if mac || win { tok("segment-track") } else { theme().secondary })
         .children(items.into_iter().enumerate().map(move |(i, (v, label))| {
             let label = std::rc::Rc::new(label);
             let l2 = label.clone();
             let values = values.clone();
             let divider_before = move || mac && i > 0 && value() != v && values.get(i - 1).is_some_and(|prev| value() != *prev);
+            let item_radius = if mac {
+                12.0
+            } else if win {
+                4.0
+            } else {
+                chrome::control_radius(false) - 1.0
+            };
             button()
                 .selected(move || value() == v)
                 .accessibility_label(move || Some(l2()))
                 .flex_1()
-                .min_h(move || px(24.0) * font_scale())
+                .min_h(move || px(if win { 26.0 } else { 24.0 }) * font_scale())
                 .px(px(10.0))
                 .items_center()
                 .justify_center()
-                .rounded(px(if mac { 12.0 } else { chrome::control_radius(false) - 1.0 }))
+                .rounded(px(item_radius))
                 .bg(move || {
-                    // An active window's segmented control fills the selected segment with the accent.
-                    match (value() == v, mac) {
-                        (false, _) => theme().secondary.opacity(0.0),
-                        (true, true) if focused() => theme().primary,
-                        (true, true) => tok("segment-selected"),
-                        (true, false) => tok("glass"),
+                    // An active window's segmented control fills the selected segment with the accent on macOS.
+                    match (value() == v, mac, win) {
+                        (true, true, _) if focused() => theme().primary,
+                        (true, true, _) => tok("segment-selected"),
+                        _ => theme().secondary.opacity(0.0),
                     }
                 })
-                .shadow(if mac { vec![] } else { vec![soft_shadow(1.0, 2.0, 0.10)] })
+                .hover(move |st| {
+                    if win {
+                        st.bg(move || if value() == v { theme().secondary.opacity(0.0) } else { tok("hover") })
+                            .text_color(move || theme().foreground)
+                    } else {
+                        st
+                    }
+                })
                 .focus(focus_ring)
                 .on_press(move || change(v))
+                .child(when(
+                    move || !mac && value() == v,
+                    move || {
+                        view()
+                            .absolute()
+                            .inset(px(0.0))
+                            .rounded(px(item_radius))
+                            .bg(move || if win { tok("segment-selected") } else { tok("glass") })
+                            .border(px(if win { 1.0 } else { 0.0 }))
+                            .border_color(move || tok("control-stroke"))
+                            .shadow([soft_shadow(0.5, 2.0, 0.12)])
+                    },
+                ))
                 .child(when(divider_before, || {
                     view().absolute().left(px(0.0)).top(px(6.0)).bottom(px(6.0)).w(px(1.0)).bg(move || tok("segment-divider"))
                 }))
