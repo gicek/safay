@@ -25,6 +25,12 @@ pub(crate) fn hide_title_bar(height: Option<Points>, controls: Option<Point<Poin
     bar.controls_offset = controls;
     let mut attributes = WindowAttributes::default();
     attributes.title_bar = Some(bar);
+    // macOS: the system's sidebar material behind the window, seen through the sidebar (as the Settings window's); the
+    // content column and every other screen paint over it. Reading the switch here re-runs the caller's effect.
+    if look() == Look::Mac {
+        let material = if chrome::transparency() { nsh_core::desktop::Backdrop::Sidebar } else { nsh_core::desktop::Backdrop::None };
+        attributes.backdrop = Some(material);
+    }
     native_window().set(attributes);
 }
 
@@ -148,7 +154,12 @@ pub fn main_content(controller: Arc<Controller>, fixture: bool) -> impl IntoElem
         .font_family("system-ui")
         .font_weight(FontWeight::NORMAL)
         .text_size(px(13.0))
-        .bg(move || if look() == Look::Windows { tok("chrome") } else { theme().background })
+        // macOS, unlocked: clear, so the sidebar shows the window's material; the content column is opaque itself.
+        .bg(move || match look() {
+            Look::Windows => tok("chrome"),
+            Look::Mac if s.unlocked() && chrome::transparency() => theme().background.opacity(0.0),
+            _ => theme().background,
+        })
         .text_color(move || theme().foreground)
         .on_press(move |_: &()| s.controller.get().activity())
         .child(when(move || !s.ready.get(), move || view().flex_1().window_drag(true)).otherwise(move || {
@@ -236,8 +247,19 @@ fn unlocked(s: Store) -> impl IntoElement {
     view()
         .flex_1()
         .flex_row()
-        .child(when(move || s.sidebar.get() && window().width.0 >= 640.0, move || sidebar_column(s)))
-        .child(view().flex_1().min_w(px(0.0)).child(toolbar(s)).child(content_layer(s, pages::accounts::page(s))))
+        // Glass is set as a view is made: the transparency switch makes the sidebar and the toolbar again.
+        .child(when(
+            move || s.sidebar.get() && window().width.0 >= 640.0,
+            move || when(chrome::transparency, move || sidebar_column(s)).otherwise(move || sidebar_column(s)),
+        ))
+        .child(
+            view()
+                .flex_1()
+                .min_w(px(0.0))
+                .bg(move || if look() == Look::Mac { theme().background } else { theme().background.opacity(0.0) })
+                .child(when(chrome::transparency, move || toolbar(s)).otherwise(move || toolbar(s)))
+                .child(content_layer(s, pages::accounts::page(s))),
+        )
 }
 
 /// Windows lays content on a rounded layer over Mica; macOS and Linux use the window background.
@@ -261,12 +283,15 @@ fn sidebar_column(s: Store) -> impl IntoElement {
     // macOS 26: a floating panel; macOS 15 and earlier, 27 and later: a flush column, as the system's sidebar.
     let floating = chrome::floating_sidebar();
     let flush_mac = look() == Look::Mac && !floating;
+    let clear = chrome::transparency();
     view()
         // macOS: the detail column starts at the sidebar's edge (its content pads itself), as a macOS split view does.
         .w(px(chrome::sidebar_width() + inset))
         .pl(px(inset))
         .py(px(inset))
+        // macOS: clear over the window's sidebar material (`hide_title_bar`).
         .bg(move || match look() {
+            Look::Mac if clear => theme().background.opacity(0.0),
             Look::Mac if floating => theme().background,
             Look::Mac => tok("sidebar-plain"),
             Look::Windows => tok("chrome"),
@@ -284,7 +309,9 @@ fn sidebar_column(s: Store) -> impl IntoElement {
                 .test_id("sidebar-panel")
                 .flex_1()
                 .rounded(px(chrome::sidebar_radius()))
-                .bg(move || if floating { theme().sidebar } else { theme().sidebar.opacity(0.0) })
+                // macOS 26: Liquid Glass over the material, as the system's floating sidebar.
+                .bg(move || if floating && !clear { theme().sidebar } else { theme().sidebar.opacity(0.0) })
+                .glass_effect(if floating && clear { nsh_core::GlassEffect::Regular } else { nsh_core::GlassEffect::None })
                 .shadow(if floating { vec![soft_shadow(0.0, 1.0, 0.05), soft_shadow(2.0, 24.0, 0.09)] } else { vec![] })
                 .child(sidebar_header(s))
                 .child(pages::accounts::sidebar(s))
@@ -430,10 +457,10 @@ fn view_picker(s: Store) -> impl IntoElement {
         .px(px(3.0))
         .py(px(if mac { (GLASS - 28.0) / 2.0 } else { 3.0 }))
         .rounded(px(if mac { GLASS / 2.0 } else { chrome::control_radius(false) + 2.0 }))
-        .bg(move || if mac { tok("glass") } else { theme().background.opacity(0.0) })
+        .bg(move || theme().background.opacity(0.0))
+        .apply(|e| if mac { glass_surface(e) } else { e })
         .border(px(if mac { 0.0 } else { 1.0 }))
         .border_color(move || tok("separator"))
-        .shadow(if mac { glass_shadow() } else { vec![] })
         .child(seg(false, Icon::List))
         .child(seg(true, Icon::Grid))
 }
@@ -483,13 +510,12 @@ fn search_field(s: Store) -> impl IntoElement {
         .pl(px(if mac { 7.0 } else { 12.0 }))
         .pr(px(12.0))
         .rounded(px(if mac { GLASS / 2.0 } else { chrome::control_radius(false) }))
-        .bg(move || if mac { tok("glass") } else { tok("input-bg") })
+        .bg(move || tok("input-bg"))
+        .apply(|e| if mac { glass_surface(e) } else { e })
         .border(px(if mac { 0.0 } else { 1.0 }))
         .border_color(move || tok("input"))
-        .shadow(if mac { glass_shadow() } else { vec![] })
-        .focus_within(move |st| {
-            if mac { st.border_2().border_color(move || tok("code-accent").opacity(0.55)) } else { st.border_color(move || theme().ring) }
-        })
+        // macOS: a search field in a toolbar shows no ring of its own, as the system's; the caret says it has focus.
+        .focus_within(move |st| if mac { st } else { st.border_color(move || theme().ring) })
         .text_color(move || theme().muted_foreground)
         .child(crate::icons::symbol_weight(Icon::Search, if mac { 13.5 } else { 13.0 }, if mac { 0.23 } else { 0.0 }, move || {
             theme().muted_foreground
@@ -544,7 +570,14 @@ fn add_button(s: Store) -> impl IntoElement {
             .justify_center()
             .bg(move || theme().primary)
             .text_color(move || theme().primary_foreground)
-            .shadow([soft_shadow(2.0, 6.0, 0.18)])
+            // macOS 26 and later: prominent Liquid Glass, tinted with the accent, as a toolbar's primary action.
+            .apply(|e| {
+                if liquid_glass() {
+                    e.glass_effect(nsh_core::GlassEffect::Regular).glass_tint_color(move || Some(theme().primary))
+                } else {
+                    e.shadow([soft_shadow(2.0, 6.0, 0.18)])
+                }
+            })
             .hover(|st| st.opacity(0.92))
             .focus(|st| st.border_2().border_color(move || theme().ring))
             .active(|st| st.scale(0.95))

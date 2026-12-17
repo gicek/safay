@@ -108,3 +108,21 @@ pub fn sidebar_row_height() -> f32 {
 pub fn footer_gap() -> f32 {
     if look() == Look::Mac { 8.0 } else { 10.0 }
 }
+
+thread_local! {
+    /// Settings ▸ General ▸ Transparency Effects, shared by every window (one engine): a signal of its own root, so no
+    /// window's closing disposes it.
+    static TRANSPARENCY: Signal<bool> = nsh_core::element::reactive::create_root(|| signal(true)).1;
+}
+/// Whether macOS surfaces show the system's materials and Liquid Glass (reading subscribes). Never off macOS.
+pub fn transparency() -> bool {
+    look() == Look::Mac && TRANSPARENCY.with(|t| t.get())
+}
+/// Takes the stored preference (`Store::apply_preferences`).
+pub fn set_transparency(on: bool) {
+    TRANSPARENCY.with(|t| {
+        if t.get_untracked() != on {
+            t.set(on)
+        }
+    });
+}

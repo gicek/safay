@@ -200,7 +200,7 @@ fn settings_sidebar(s: Store) -> impl IntoElement {
         .gap(px(2.0))
         // macOS: the behind-window sidebar material: the window's backdrop shows through (`desktop.rs`).
         .bg(move || {
-            if window && mac {
+            if window && mac && crate::chrome::transparency() {
                 theme().sidebar.opacity(0.0)
             } else if window {
                 theme().sidebar
@@ -413,7 +413,27 @@ fn general(s: Store) -> impl IntoElement {
     }
     view()
         .gap(px(22.0))
-        .child(section(vec![row(s, "Appearance", None, appearance).into_element(), row(s, "Language", None, language).into_element()]))
+        .child(section({
+            let mut rows = vec![row(s, "Language", None, language).into_element(), row(s, "Appearance", None, appearance).into_element()];
+            // macOS: the windows' materials and Liquid Glass (`chrome::transparency`).
+            if look() == Look::Mac {
+                rows.push(
+                    row(
+                        s,
+                        "Transparency Effects",
+                        None,
+                        switch_control(
+                            move || s.label("Transparency Effects"),
+                            move || s.preferences.get().transparency,
+                            move || s.busy.get(),
+                            move |v| s.update_preferences(move |p| p.transparency = v),
+                        ),
+                    )
+                    .into_element(),
+                );
+            }
+            rows
+        }))
         .child(when(|| crate::platform::supports::LOGIN_ITEM, move || login_section(s)))
         .child(if crate::platform::supports::TRAY { section(integration).into_element() } else { view().into_element() })
         .child(section(vec![

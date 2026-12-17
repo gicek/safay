@@ -43,6 +43,8 @@ pub struct Hotkey {
 pub struct Preferences {
     pub language: Language,
     pub appearance: Appearance,
+    /// macOS: the windows' see-through materials and Liquid Glass (default on); off, every surface is opaque.
+    pub transparency: bool,
     pub cards: bool,
     pub auto_lock_minutes: u64,
     /// The core's wait curve after repeated wrong passwords. Turning it off needs the master password.
@@ -95,6 +97,7 @@ impl Default for Preferences {
         Self {
             language: Language::System,
             appearance: Appearance::System,
+            transparency: true,
             cards: true,
             auto_lock_minutes: 5,
             failure_delay: true,

@@ -11,6 +11,8 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
   user, without an idle timer.
 - **Code time** (desktop): on a computer whose clock isn't synchronized, check it against Cloudflare's time in
   Settings → Advanced and choose to make codes with the corrected time. The check runs only when you press Check Time.
+- **Transparency** (macOS): the sidebar, toolbar and menu bar panel let the desktop show through the system's glass; turn
+  it off with "Transparency Effects" in Settings → General.
 
 ### Changed
 

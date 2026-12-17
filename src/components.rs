@@ -164,6 +164,26 @@ pub fn glass_shadow() -> Vec<BoxShadow> {
     vec![soft_shadow(0.0, 1.0, 0.10), soft_shadow(2.0, 10.0, 0.07)]
 }
 pub const GLASS: f32 = 38.0;
+/// macOS 26 and later: toolbar controls are Liquid Glass, as the system's toolbar items; earlier releases draw the
+/// glass-colored capsule with `glass_shadow`.
+pub fn liquid_glass() -> bool {
+    chrome::transparency() && os_version().0 >= 26
+}
+/// `.apply(f)`: a builder step chosen at run time, kept in the chain.
+pub trait Apply: Sized {
+    fn apply(self, f: impl FnOnce(Self) -> Self) -> Self {
+        f(self)
+    }
+}
+impl<T> Apply for T {}
+/// A toolbar capsule's surface: Liquid Glass where the system has it, else the glass-colored fill and its shadow.
+pub fn glass_surface<E: Styled>(e: E) -> E {
+    if liquid_glass() {
+        e.glass_effect(nsh_core::GlassEffect::Regular).bg(move || theme().background.opacity(0.0))
+    } else {
+        e.bg(move || tok("glass")).shadow(glass_shadow())
+    }
+}
 /// Toolbar capsule (macOS 26 glass button; a quiet ghost button elsewhere).
 pub fn tool_button(label: impl Fn() -> SharedString + 'static, glyph: Icon) -> nsh_base::ButtonElement {
     let mac = look() == Look::Mac;
@@ -173,8 +193,8 @@ pub fn tool_button(label: impl Fn() -> SharedString + 'static, glyph: Icon) -> n
         .items_center()
         .justify_center()
         .rounded(px(if mac { GLASS / 2.0 } else { chrome::control_radius(false) }))
-        .bg(move || if mac { tok("glass") } else { theme().background.opacity(0.0) })
-        .shadow(if mac { glass_shadow() } else { vec![] })
+        .bg(move || theme().background.opacity(0.0))
+        .apply(|e| if mac { glass_surface(e) } else { e })
         .text_color(move || theme().foreground)
         .hover(|s| s.bg(move || tok("hover")))
         .focus(focus_ring)

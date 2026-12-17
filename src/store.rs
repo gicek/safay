@@ -1770,6 +1770,7 @@ impl Store {
             self.preferences.set(p);
         }
         self.loaded_preferences.set(true);
+        crate::chrome::set_transparency(p.transparency);
         if self.cards.get() != p.cards {
             self.cards.set(p.cards);
         }

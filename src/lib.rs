@@ -202,15 +202,15 @@ impl safay_app::session::Clock for FixtureClock {
 }
 
 fn surface_root(s: Store, content: impl IntoElement) -> impl IntoElement {
-    // The macOS Settings window shows the system's sidebar material behind it (`desktop::open_settings`): its pages paint
-    // their own backgrounds, the sidebar none.
-    let see_through = s.surface == Surface::Settings && chrome::look() == chrome::Look::Mac;
+    // macOS with transparency: the Settings window shows its material through the sidebar (its pages paint their own
+    // backgrounds), and the menu bar panel its glass.
+    let see_through = move || matches!(s.surface, Surface::Settings | Surface::Panel) && chrome::transparency();
     view()
         .flex_1()
         .font_family("system-ui")
         .font_weight(FontWeight::NORMAL)
         .text_size(px(13.0))
-        .bg(move || if see_through { nsh_base::theme().background.opacity(0.0) } else { nsh_base::theme().background })
+        .bg(move || if see_through() { nsh_base::theme().background.opacity(0.0) } else { nsh_base::theme().background })
         .text_color(move || nsh_base::theme().foreground)
         .on_press(move |_: &()| s.controller.get().activity())
         .child(content)
@@ -285,6 +285,18 @@ pub(crate) fn panel_window(controller: Arc<Controller>, preview: bool) -> impl I
         .h(height)
         .rounded(px(radius))
         .overflow_hidden();
+    // macOS: Liquid Glass from macOS 26, the menu's material before it, as the system's menu bar extras.
+    #[cfg(target_os = "macos")]
+    let panel = if !chrome::transparency() {
+        panel
+    } else if nsh_core::prelude::os_version().0 >= 26 {
+        panel.glass_effect(nsh_core::GlassEffect::Regular)
+    } else {
+        let mut backdrop = nsh_core::MacOsBackdrop::default();
+        backdrop.material = nsh_core::MacOsBackdropMaterial::Menu;
+        backdrop.blending = nsh_core::MacOsBackdropBlending::BehindWindow;
+        panel.macos_backdrop(Some(backdrop))
+    };
     // Windows draws no edge around a popup: a hairline keeps the panel apart from what is behind it.
     #[cfg(target_os = "windows")]
     let panel = panel.border_1().border_color(move || crate::components::tok("separator"));
@@ -296,6 +308,14 @@ pub(crate) fn panel_window(controller: Arc<Controller>, preview: bool) -> impl I
 pub(crate) fn settings_window(controller: Arc<Controller>, preview: bool) -> impl IntoElement {
     let s = Store::new(controller, preview, Surface::Settings);
     effect(move || untracked(|| s.start()));
+    // The window's material follows the transparency switch (`desktop::open_settings` opens it with the material).
+    let window = nsh_core::element::desktop::current_window();
+    effect(move || {
+        let mut attributes = nsh_core::desktop::WindowAttributes::default();
+        let material = if chrome::transparency() { nsh_core::desktop::Backdrop::Sidebar } else { nsh_core::desktop::Backdrop::None };
+        attributes.backdrop = Some(material);
+        untracked(|| window.set(attributes));
+    });
     surface_root(s, view().flex_1().child(pages::settings::page(s)).child(pages::sheets::auth_dialog(s)))
 }
 

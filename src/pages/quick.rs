@@ -115,6 +115,7 @@ fn unlocked(s: Store) -> impl IntoElement {
             reveal(next);
         }
     });
+    let mac = crate::chrome::look() == crate::chrome::Look::Mac;
     view()
         .flex_1()
         .child(
@@ -126,11 +127,19 @@ fn unlocked(s: Store) -> impl IntoElement {
                     .gap(px(6.0))
                     .px(px(14.0))
                     .rounded_full()
-                    .bg(move || tok("input-bg").opacity(0.7))
+                    // macOS, on the panel's glass: a quiet recessed well (a wash of the text color), as the system's
+                    // search fields on glass; the field always has the keyboard here, so focus draws no ring.
+                    .bg(move || if mac { theme().foreground.opacity(0.07) } else { tok("input-bg").opacity(0.7) })
                     .border_1()
-                    .border_color(move || tok("separator").opacity(0.6))
-                    .focus_within(|st| st.border_color(move || tok("code-accent").opacity(0.7)).border_2())
-                    .text_color(move || theme().muted_foreground)
+                    .border_color(move || if mac { theme().foreground.opacity(0.0) } else { tok("separator").opacity(0.6) })
+                    .focus_within(move |st| {
+                        if mac {
+                            st.bg(move || theme().foreground.opacity(0.09))
+                        } else {
+                            st.border_color(move || tok("code-accent").opacity(0.7)).border_2()
+                        }
+                    })
+                    .text_color(panel_muted)
                     .child(icon(Icon::Search).size(px(15.0)))
                     .child(
                         input()
@@ -140,7 +149,7 @@ fn unlocked(s: Store) -> impl IntoElement {
                             .label(move || s.label("Search accounts"))
                             .placeholder(move || s.label("Search accounts").to_string())
                             .placeholder_color(move || {
-                                let c = theme().muted_foreground;
+                                let c = panel_muted();
                                 if dark() { c.dark } else { c.light }
                             })
                             .value(move || s.query.get())
@@ -173,7 +182,7 @@ fn unlocked(s: Store) -> impl IntoElement {
                     ),
             ),
         )
-        .child(divider())
+        .child(view().h(px(1.0)).bg(glass_hairline))
         .child(when(move || s.projection.with(|p| p.rows.is_empty()), move || empty(s)).otherwise(move || {
             // A virtualized list (NSH's rule for collections that grow): unlocking a vault of many accounts builds only the
             // rows that show, so the panel switches from the lock screen at once.
@@ -202,7 +211,7 @@ fn unlocked(s: Store) -> impl IntoElement {
                                 .right(px(12.0))
                                 .bottom(px(0.0))
                                 .h(px(1.0))
-                                .bg(move || tok("separator"))
+                                .bg(glass_hairline)
                                 .opacity(move || if last() || lit_or_next() { 0.0_f32 } else { 0.6 }),
                         )
                         .child(
@@ -239,7 +248,7 @@ fn unlocked(s: Store) -> impl IntoElement {
                                             text(move || row.with(|r| r.username.clone()))
                                                 .number_of_lines(1)
                                                 .text_size(px(10.5))
-                                                .text_color(move || theme().muted_foreground),
+                                                .text_color(panel_muted),
                                         ),
                                 )
                                 .child(
@@ -350,12 +359,12 @@ fn footer_button(label: impl Fn() -> SharedString + 'static) -> nsh_base::Button
         .justify_center()
         .gap(px(4.0))
         .rounded(px(7.0))
-        .text_color(move || theme().muted_foreground)
+        .text_color(panel_muted)
         .hover(|st| st.bg(move || tok("hover")))
         .focus(|st| st.bg(move || tok("hover")))
 }
 fn footer(s: Store, capture_after_unlock: Signal<bool>) -> impl IntoElement {
-    view().child(divider()).child(
+    view().child(view().h(px(1.0)).bg(glass_hairline)).child(
         view()
             .flex_row()
             .items_center()
@@ -426,10 +435,14 @@ fn footer(s: Store, capture_after_unlock: Signal<bool>) -> impl IntoElement {
                         .max_w(px(150.0))
                         .number_of_lines(1)
                         .text_size(px(12.0))
-                        .font_weight(FontWeight::MEDIUM),
+                        .font_weight(FontWeight::MEDIUM)
+                        // macOS: the footer's gray washes out on the glass; the scope reads in the text color.
+                        .text_color(move || {
+                            if crate::chrome::look() == crate::chrome::Look::Mac { theme().foreground } else { theme().muted_foreground }
+                        }),
                     )
                     // The name, then an 8pt semibold chevron.up.chevron.down.
-                    .child(crate::icons::symbol_weight(Icon::ChevronUpDown, 8.0, 0.3, move || theme().muted_foreground))
+                    .child(crate::icons::symbol_weight(Icon::ChevronUpDown, 8.0, 0.3, panel_muted))
                 },
             ))
             .child(spacer())
@@ -449,4 +462,16 @@ fn footer(s: Store, capture_after_unlock: Signal<bool>) -> impl IntoElement {
                     .child(crate::icons::symbol(Icon::MoreCircle, 15.0, move || theme().foreground)),
             ),
     )
+}
+
+/// The panel's hairlines. macOS: a faint wash of the text color, so the line darkens or lightens what shows through
+/// the glass by the same small step on any background (an opaque gray stands out over a dark or busy one).
+fn glass_hairline() -> nsh_core::prelude::AdaptiveColor {
+    if crate::chrome::look() == crate::chrome::Look::Mac { theme().foreground.opacity(0.08) } else { tok("separator") }
+}
+
+/// The panel's secondary text. Dark, over the see-through glass: a lighter gray (the text color at 70 %), as the
+/// theme's gray sinks into a dark or busy background; otherwise the theme's.
+fn panel_muted() -> nsh_core::prelude::AdaptiveColor {
+    if crate::chrome::transparency() && dark() { theme().foreground.opacity(0.7) } else { theme().muted_foreground }
 }
