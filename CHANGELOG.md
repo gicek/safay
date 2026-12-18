@@ -27,6 +27,7 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 ### Fixed
 
 - On Windows, a notification such as "Safay is up to date" shows Safay's icon beside the app name.
+- On Windows, the search field has the focus again when you return to the main window or pick a category.
 
 ### Security
 

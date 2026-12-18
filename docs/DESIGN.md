@@ -93,7 +93,9 @@ Off, each is opaque; content stays opaque either way.
   green check and semibold green text, as "Copied" on the computer, and each toast pops in again and stays its full
   time, even with the same text.
 - **Focus**: `components::focus_ring` draws a 1 pt ring inside the element; focus never adds a border, which would take
-  layout space.
+  layout space. Buttons show it only for keyboard navigation (`focus_visible`). On Windows a click gives a button the
+  focus, so the search field takes it back when the window returns or the sidebar changes the view
+  (`Store::refocus_search`); on macOS and Linux a click leaves the field's focus alone.
 - **Motion**: transitions are 160–240 ms ease-out (the welcome cards use a slight overshoot); every animation is
   skipped with Reduce Motion.
 - **Password and key fields** accept only Roman input sources on macOS.

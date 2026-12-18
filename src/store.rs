@@ -586,6 +586,9 @@ impl Store {
     pub fn focus_search(self) {
         if matches!(self.surface, Surface::Main | Surface::Panel) {
             let r = self.search.get();
+            // Windows: under the store's owner, so a sheet that closes as it asks does not cancel the timer, and only on
+            // the unlocked main view.
+            #[cfg(target_os = "windows")]
             self.owner.get().run(|| {
                 set_timeout(Duration::from_millis(30), move || {
                     if self.unlocked() && self.sheet.get().is_none() && self.auth.get().is_none() && self.editing.with(|e| e.is_none()) {
@@ -593,6 +596,15 @@ impl Store {
                     }
                 });
             });
+            #[cfg(not(target_os = "windows"))]
+            set_timeout(Duration::from_millis(30), move || r.focus());
+        }
+    }
+    /// Windows: a click on a card or button takes the keyboard focus from the search field, so the field takes it back
+    /// when the window returns or the sidebar changes the view. macOS and Linux keep the field's focus on their own.
+    pub fn refocus_search(self) {
+        if cfg!(target_os = "windows") {
+            self.focus_search();
         }
     }
     pub fn show_toast(self, tone: Tone, text: SharedString) {

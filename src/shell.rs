@@ -556,7 +556,7 @@ fn search_field(s: Store) -> impl IntoElement {
                         }
                     });
                 } else {
-                    s.focus_search();
+                    s.refocus_search();
                 }
             }
         }
