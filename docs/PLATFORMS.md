@@ -19,10 +19,10 @@ marked *coded* are written and untested on a real system. The interface shows a 
 | Dropbox, OneDrive, Google Drive | Yes | Yes (sign-in in the browser) | Yes (sign-in in the browser) | Yes (Dropbox app or Custom Tab) | Yes (Dropbox app or the system's sign-in session) |
 | iCloud | Yes | — | — | — | Yes |
 | Touch ID / hardware-protected unlock | Touch ID | Windows Hello (a WebAuthn hmac-secret wraps the vault key) | Not planned (no common hardware key API) | Strong biometrics (a Keystore key) | Face ID or Touch ID (a Secure Enclave key) |
-| Lock on sleep, screen lock, user switch | Yes | Coded (`WM_WTSSESSION_CHANGE`, power broadcasts) | Screen lock: yes (Hyprland's session lock; logind and the screensaver services elsewhere). Sleep, user switch: coded (logind) | Yes (screen off) | Yes (device lock) |
+| Lock on sleep, screen lock, user switch | Yes | Screen lock: yes. Sleep, user switch: coded (`WM_WTSSESSION_CHANGE`, power broadcasts) | Screen lock: yes (Hyprland's session lock; logind and the screensaver services elsewhere). Sleep, user switch: coded (logind) | Yes (screen off) | Yes (device lock) |
 | Auto-lock on app input | Yes | Yes | Yes | Yes (also in the background) | Yes |
-| Auto-lock only when the device locks ("When Device Locks", no idle timer) | Yes | Coded (on the lock events above) | — (always an idle timer) | — | — |
-| Code time: check the clock against Cloudflare's and make codes with the corrected time | Yes | Coded | Coded | — | — |
+| Auto-lock only when the device locks ("When Device Locks", no idle timer) | Yes | Screen lock: yes. Sleep, user switch: coded | — (always an idle timer) | — | — |
+| Code time: check the clock against Cloudflare's and make codes with the corrected time | Yes | Check Time: yes (Windows 11; the clock matched). Applying a correction: coded | Coded | — | — |
 | Secret clipboard | Yes | Yes (excluded from history and cloud clipboard, expires) | Yes (password-manager hint, no PRIMARY, expires) | Yes (marked sensitive, expires) | Yes (this device only, expires) |
 | Menu bar / tray panel | Yes | Yes (the notification area) | Yes (StatusNotifierItem) | — | — |
 | Global shortcuts | Yes | Yes | Yes (the GlobalShortcuts portal) | — | — |
@@ -95,6 +95,8 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
   hand-over, update-restart process waiting (`wait_for_replaced`), development and release packaging
   (`scripts/package.py`), the Inno Setup installer (fresh install, in-place upgrade and uninstall leaving the vault), and
   local end-to-end self-update including leftover cleanup and read-only folder fallback.
+- On Windows 11, locking the screen locks Safay. Signing in to a backup location and restoring from it succeeded. Check
+  Time reported the clock as accurate. Sleep, switching users, and applying a time correction were not part of this check.
 - Requires Windows 10, version 1809 or later, including Windows 11. The executable's subsystem is Windows 10, so Windows
   8.1 and earlier refuse to start it; a Windows 10 build before 1809 starts and then stops with a message. That build is
   the one NSH's Win32 backend needs. It has not been run end to end on Windows 10.
@@ -208,6 +210,6 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
 1. Run the build and `nsh test --target windows` on a real Windows 10 system, and Linux on GNOME and KDE; check the title
    bar areas and window chrome.
 2. Store shortcuts in a platform-neutral form (today they are macOS key codes and Carbon modifiers).
-3. Verify real sleep, screen lock and user switch events, file dialogs and backup folders under sync clients on Windows,
+3. Verify real sleep and user switch events, file dialogs and backup folders under sync clients on Windows,
    and lock events, the clipboard, file dialogs and backup folders under sync clients on GNOME and KDE.
 4. Windows: test updating a published release package from the live update manifest.
