@@ -15,7 +15,7 @@ Outputs in build/dist/: on macOS `Safay.app` (notarized and stapled), `Safay-<ve
 Linux `Safay-<version>-linux-<arch>.tar.gz` and `Safay-<version>-linux-<arch>.AppImage` (not in the manifest), on
 Windows `Safay-<version>-windows-<arch>.zip` and (when Inno Setup 6 is installed)
 `Safay-<version>-windows-<arch>-setup.exe` (not in the manifest); `latest.json` and `latest.json.sig` (with an update source and the key;
-publish them next to the archives, or under `download_url_prefix`), and `Safay-<version>-<os>.env` (version, build,
+publish them next to the archives, or under `download_url_prefix`), and `Safay-<version>-<os>[-<arch>].env` (version, build,
 hashes, what was done). A release removes only its own system's earlier outputs and the manifest, so the files copied
 from the others stay.
 
@@ -163,7 +163,7 @@ def release_package(metadata: dict, version: str, build: str, system: str, dist:
         others = [dist / p.name for p in built if p not in updates]
     if sign:
         write_manifest(metadata, version, update_url, secret, dist, config)
-    env = dist / f"Safay-{version}-{system}.env"
+    env = dist / f"Safay-{version}-{system}-{package.arch()}.env"
     env.write_text(
         f"VERSION={version}\nBUILD={build}\nUPDATE_ARCHIVE={archive.name}\nUPDATE_ARCHIVE_SHA256={digest(archive)}\n"
         f"UPDATER={'yes' if update_url else 'no'}\nMANIFEST={'latest.json' if sign else 'none'}\n"

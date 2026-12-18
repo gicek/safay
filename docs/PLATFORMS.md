@@ -3,8 +3,8 @@
 macOS, Windows, Linux, Android, and iOS and iPadOS are released. Android and iOS share a phone and tablet interface of their own
 (`src/mobile`) over the same core, each in its system's look: Android 12 or later gets signed APKs with every release,
 and iOS 15 or later gets the [App Store](https://apps.apple.com/app/id6840362118). Windows and Linux share every desktop
-page and the whole core. Linux (x86-64) is released as an AppImage with an install script and has run end to end on one
-system (see [Linux details](#linux-details)). Windows (x86-64) is released as a setup program and a zip, not code-signed; it has been verified on Windows 11
+page and the whole core. Linux (x86-64 and Arm64) is released as an AppImage with an install script and has run end to end on one
+system (see [Linux details](#linux-details)). Windows (x86-64 and Arm64) is released as a setup program and a zip, not code-signed; it has been verified on Windows 11
 across development and release packages (the rows marked yes), not yet on Windows 10. CI builds and tests macOS, Windows and Linux. The parts below
 marked *coded* are written and untested on a real system. The interface shows a capability only where
 `platform::supports` (in `src/platform/mod.rs`) says the platform has it.
@@ -181,7 +181,8 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
   `~/.local/bin` and a desktop entry; `sh -s -- --uninstall` removes them and keeps the vault. It refuses while Safay
   runs, and replaces or removes a folder only when it holds Safay's executable and icon. The script starts only once
   it has been read to its end, so a download cut short runs nothing.
-- Packages: a `.tar.gz` of the app's folder and an AppImage of the same folder, x86-64. Both run on the system's
+- Packages: a `.tar.gz` of the app's folder and an AppImage of the same folder, for x86-64 and Arm64 (`install.sh`
+  picks the machine's). Both run on the system's
   glibc (2.39 or newer), GTK 4 (4.14 or newer) and GStreamer: Ubuntu 24.04, Debian 13, Fedora 40, openSUSE Tumbleweed,
   Arch Linux and newer. GTK also needs OpenGL ES (`libGLESv2.so.2`), which Fedora's `gtk4` leaves out
   (`libglvnd-gles`); without it GTK stops at launch. The installer checks all this before installing, and names the

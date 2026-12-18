@@ -19,4 +19,7 @@ android = "https://github.com/gicek/safay/releases/latest/download/Safay-{versio
 # GitHub Releases: the Windows setup program and the Linux AppImage from the "Windows release" and "Linux release" workflows.
 windows = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-windows-x86_64-setup.exe"
 linux = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-linux-x86_64.AppImage"
+# The same from the workflows' aarch64 runs, for Arm64 processors.
+windows_arm = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-windows-aarch64-setup.exe"
+linux_arm = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-linux-aarch64.AppImage"
 android_32 = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-android-armeabi-v7a.apk"

@@ -62,6 +62,14 @@ jobs:
             Write-Host "::warning::SAFAY_CLOUD_KEYS is not set; the package has no third-party cloud storage"
           }
 
+      # The setup program needs the Inno Setup 6 compiler; install it where the runner image lacks it (the Arm image).
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $found = (Get-Command ISCC -ErrorAction SilentlyContinue) -or
+            (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") -or (Test-Path "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          if ($found) { Write-Host "Inno Setup 6 is installed" } else { choco install innosetup --yes --no-progress }
+
       - name: Run workspace tests
         shell: pwsh
         run: cargo test --workspace --locked
@@ -107,7 +115,7 @@ jobs:
           $zipHash = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
           $setupHash = (Get-FileHash $setupPath -Algorithm SHA256).Hash.ToLowerInvariant()
           $updater = if ("${{ inputs.update_url }}") { "yes" } else { "no" }
-          $envPath = "build\dist\Safay-$version-windows.env"
+          $envPath = "build\dist\Safay-$version-windows-${{ inputs.arch }}.env"
           @(
             "VERSION=$version"
             "BUILD=$build"
@@ -128,6 +136,6 @@ jobs:
           path: |
             build/dist/Safay-${{ steps.meta.outputs.version }}-windows-${{ inputs.arch }}.zip
             build/dist/Safay-${{ steps.meta.outputs.version }}-windows-${{ inputs.arch }}-setup.exe
-            build/dist/Safay-${{ steps.meta.outputs.version }}-windows.env
+            build/dist/Safay-${{ steps.meta.outputs.version }}-windows-${{ inputs.arch }}.env
           if-no-files-found: error
           retention-days: 30

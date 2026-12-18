@@ -8,6 +8,13 @@ on:
         type: string
         required: false
         default: https://github.com/gicek/safay/releases/latest/download/latest.json
+      arch:
+        description: Processor the package is built on and for
+        type: choice
+        options:
+          - x86_64
+          - aarch64
+        default: x86_64
 
 permissions:
   contents: read
@@ -15,8 +22,9 @@ permissions:
 jobs:
   build:
     # scripts/linux_build.py builds in an Ubuntu 24.04 container (glibc 2.39, GTK 4.14), so the runner's own release
-    # does not matter; it only needs Docker.
-    runs-on: ubuntu-latest
+    # does not matter; it only needs Docker. ARM64 builds natively on GitHub's Arm runner; package.py names the files
+    # after the host.
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,15 +53,15 @@ jobs:
         run: python3 scripts/linux_build.py
 
       - name: Show release metadata
-        run: cat "build/dist/Safay-${{ steps.meta.outputs.version }}-linux.env"
+        run: cat "build/dist/Safay-${{ steps.meta.outputs.version }}-linux-${{ inputs.arch }}.env"
 
       - name: Upload Linux release artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Safay-${{ steps.meta.outputs.version }}-linux-x86_64
+          name: Safay-${{ steps.meta.outputs.version }}-linux-${{ inputs.arch }}
           path: |
-            build/dist/Safay-${{ steps.meta.outputs.version }}-linux-x86_64.tar.gz
-            build/dist/Safay-${{ steps.meta.outputs.version }}-linux-x86_64.AppImage
-            build/dist/Safay-${{ steps.meta.outputs.version }}-linux.env
+            build/dist/Safay-${{ steps.meta.outputs.version }}-linux-${{ inputs.arch }}.tar.gz
+            build/dist/Safay-${{ steps.meta.outputs.version }}-linux-${{ inputs.arch }}.AppImage
+            build/dist/Safay-${{ steps.meta.outputs.version }}-linux-${{ inputs.arch }}.env
           if-no-files-found: error
           retention-days: 30

@@ -120,7 +120,7 @@ Packages go to `build/` at the repository root (untracked), each system in a fol
 | `make package` (Linux) | `build/linux/debug/Safay/`, `Safay-<version>-linux-<arch>.tar.gz`, and `.AppImage` when `appimagetool` is installed | Development package (`com.gicek.safay.debug`) |
 | `python3 scripts/linux_build.py` (Linux) | `build/dist/Safay-<version>-linux-<arch>.tar.gz` and `.AppImage` | Release archive (also the update archive) and AppImage, built in an Ubuntu 24.04 container (Docker or Podman) |
 | `python scripts/package.py` (Windows) | `build/windows/debug/Safay/`, `Safay-<version>-windows-<arch>.zip`, and `-setup.exe` when Inno Setup 6 is installed | Development package (`com.gicek.safay.debug`); pass `--release` for `build/windows/release/` |
-| `python scripts/release.py` (Windows) | `build/dist/Safay-<version>-windows-<arch>.zip`, `-setup.exe` (when Inno Setup 6 is installed) and `-windows.env` | Release archive (also the update archive) and per-user setup exe |
+| `python scripts/release.py` (Windows) | `build/dist/Safay-<version>-windows-<arch>.zip`, `-setup.exe` (when Inno Setup 6 is installed) and `-windows-<arch>.env` | Release archive (also the update archive) and per-user setup exe |
 
 Development packages for phones and tablets go there too. Both start in the phone interface (`src/mobile`); Android is
 supported from Android 12, and the iOS one runs in the simulator and, signed for development, on a device. They are a
@@ -233,8 +233,9 @@ on. Without it they use the `[google]` client like macOS.
 
 The "Windows release" and "Linux release" workflows (`.github/workflows/windows-release.yml` and `linux-release.yml`,
 run by hand) build the release packages on GitHub-hosted runners, from scratch without a cache, with the update source as
-their input. The Windows workflow's `arch` input builds x86_64 on `windows-latest` or aarch64 on `windows-11-arm`, each
-named after its processor. Windows packages are not code-signed; `build.rs` embeds the product name and version (`RT_VERSION`) that
+their input. Each workflow's `arch` input builds x86_64 on `windows-latest` or `ubuntu-latest`, or aarch64 natively on
+`windows-11-arm` or `ubuntu-24.04-arm`, each named after its processor; a release runs each workflow once per processor.
+The Windows workflow installs Inno Setup where the runner image lacks it. Windows packages are not code-signed; `build.rs` embeds the product name and version (`RT_VERSION`) that
 Explorer shows, and the workflow checks them on `safay.exe` and the setup program.
 
 - Secret `SAFAY_CLOUD_KEYS` (both workflows): the full text of `cloud-keys.toml`, written into the checkout before the
@@ -253,12 +254,12 @@ writes into `build/dist/`:
 - `Safay-<version>-macos.env`: version, build and SHA-256 of each file.
 
 On Linux and Windows, `python3 scripts/release.py` runs the tests and writes that system's release archive and
-`Safay-<version>-<os>.env` into `build/dist/`; a release removes only its own system's earlier outputs. The Linux
+`Safay-<version>-<os>-<arch>.env` into `build/dist/`; a release removes only its own system's earlier outputs. The Linux
 release must not need a newer glibc than 2.39, so `python3 scripts/linux_build.py` runs `scripts/release.py` in an
 Ubuntu 24.04 container (`scripts/linux-build.Dockerfile`, with the pinned Rust and the machine's `appimagetool`, x86-64
 or ARM64); a release built on a newer system stops with an error. `--package` builds only the release package, into
 `build/linux/release/`. The "Linux release" workflow (`.github/workflows/linux-release.yml`, run by hand) does the same
-on a GitHub-hosted runner, with the update source as its input, and keeps the x86-64 archive, AppImage and `.env` as a
+on a GitHub-hosted runner, with the update source as its input, and keeps that processor's archive, AppImage and `.env` as a
 run artifact. The manifest lists every platform's archive of the version found in `build/dist/`: copy the
 Linux and Windows archives there on the Mac before `make release` (or run `--manifest-only` afterwards), since the
 update-signing key stays on one machine. A system without the key writes no manifest and says so.

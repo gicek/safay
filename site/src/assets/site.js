@@ -44,6 +44,13 @@
     document.querySelectorAll(`[data-${device}-href]`).forEach((link) => { link.href = link.dataset[`${device}Href`]; });
     document.querySelectorAll(`[data-${device}-text]`).forEach((element) => { element.textContent = element.dataset[`${device}Text`]; });
   }
+  // Arm64 Windows and Linux get their own package. Linux browsers name the processor in the user agent; on Windows only
+  // Chromium's client hints tell, since browsers on Windows on Arm otherwise report x64.
+  const useArm = () => document.querySelectorAll(`[data-${device}-arm-href]`).forEach((link) => { link.href = link.dataset[`${device}ArmHref`]; });
+  if (device === "linux" && /aarch64|arm64/i.test(ua)) useArm();
+  if ((device === "windows" || device === "linux") && navigator.userAgentData?.getHighEntropyValues) {
+    navigator.userAgentData.getHighEntropyValues(["architecture"]).then((hints) => { if (hints.architecture === "arm") useArm(); }, () => {});
+  }
   // Elements for one device only, or for every device but one (the App Store badge replaces the button on iPhone and iPad).
   if (device) {
     document.querySelectorAll("[data-device-only]").forEach((element) => { element.hidden = element.dataset.deviceOnly !== device; });

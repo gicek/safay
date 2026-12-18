@@ -19,7 +19,7 @@
             <span class="h1-sub">{{hero_title_sub}}</span>
           </h1>
           <div class="cta-row">
-            <a class="button" href="{{@link mac}}" data-android-href="{{@link android}}" data-windows-href="{{@link windows}}" data-linux-href="{{@link linux}}" data-device-hide="ios">
+            <a class="button" href="{{@link mac}}" data-android-href="{{@link android}}" data-windows-href="{{@link windows}}" data-linux-href="{{@link linux}}" data-windows-arm-href="{{@link windows_arm}}" data-linux-arm-href="{{@link linux_arm}}" data-device-hide="ios">
               <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span data-android-text="{{dl_android_cta}}" data-windows-text="{{dl_windows_cta}}" data-linux-text="{{dl_linux_cta}}">{{hero_cta}}</span>
             </a>
@@ -215,6 +215,7 @@
                 <span>{{dl_mac_cta}}</span>
               </a>
               <p class="fine">{{dl_windows_note}}</p>
+              <p class="fine">{{dl_arm}}<a class="nowrap" href="{{@link windows_arm}}">{{dl_windows_arm}}</a></p>
             </li>
             <li class="platform" data-platform="linux">
               <svg class="platform-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m7 9.5 3 2.5-3 2.5M12.5 15H17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -225,6 +226,7 @@
                 <span>{{dl_linux_button}}</span>
               </a>
               <p class="fine">{{dl_linux_note}}<code class="command">curl -fsSL https://safay.gicek.com/install.sh | sh</code></p>
+              <p class="fine">{{dl_arm}}<a class="nowrap" href="{{@link linux_arm}}">{{dl_linux_arm}}</a></p>
             </li>
             <li class="platform" data-platform="ios">
               <svg class="platform-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="13" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="14.5" y="9" width="7" height="12" rx="1.6" style="fill: var(--platform-bg)" stroke="currentColor" stroke-width="1.6"/></svg>
