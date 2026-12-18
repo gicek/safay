@@ -23,6 +23,7 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 - **Windows**: the window buttons have a row of their own, so the toolbar keeps its round, icon-only controls at the top
   right.
 - The Safay website has a dedicated social sharing preview featuring the desktop and iPhone apps.
+- **Search** (macOS): the main window's search field shows a thin blue outline while it has the focus.
 
 ### Fixed
 

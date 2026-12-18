@@ -590,8 +590,8 @@ fn search_field(s: Store) -> impl IntoElement {
             Look::Windows => fluent_control(e),
             Look::Linux => e,
         })
-        // macOS: a search field in a toolbar shows no ring of its own, as the system's; the caret says it has focus.
-        .focus_within(move |st| if mac { st } else { st.border_color(move || theme().ring) })
+        // macOS: a 1pt inset ring, which takes no space, since the borderless glass field is easy to miss.
+        .focus_within(move |st| if mac { focus_ring(st) } else { st.border_color(move || theme().ring) })
         .text_color(move || theme().muted_foreground)
         .child(crate::icons::symbol_weight(Icon::Search, if mac { 13.5 } else { 13.0 }, if mac { 0.23 } else { 0.0 }, move || {
             theme().muted_foreground
