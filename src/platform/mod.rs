@@ -249,10 +249,11 @@ pub mod supports {
     pub const UPDATES: bool = true;
     /// Launchers (Alfred, Raycast, Tinycast) through AppleScript: the third-party plugin interface.
     pub const AUTOMATION: bool = cfg!(target_os = "macos");
-    /// Auto-lock "When Device Locks", with no idle timer: offered where the system itself reports every lock, sleep and
-    /// user switch. Linux desktops report them only through the desktop's services, and phones keep an idle timer. The
-    /// preferences accept the choice on the same systems (`safay_app::preferences::AUTO_LOCK_MINUTES`).
-    pub const DEVICE_LOCK_ONLY: bool = cfg!(any(target_os = "macos", target_os = "windows"));
+    /// Auto-lock "When Device Locks", with no idle timer: the lock events that already lock Safay on the desktops do
+    /// the locking (on Linux logind, the screensaver services and Hyprland's session lock, or focus loss without logind).
+    /// Phones keep an idle timer. The preferences accept the choice on the same systems
+    /// (`safay_app::preferences::AUTO_LOCK_MINUTES`).
+    pub const DEVICE_LOCK_ONLY: bool = cfg!(any(target_os = "macos", target_os = "windows", target_os = "linux"));
 }
 #[cfg(test)]
 #[test]

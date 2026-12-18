@@ -1,10 +1,9 @@
 //! Only non-sensitive, per-device preferences belong outside the encrypted vault.
 use serde::{Deserialize, Serialize};
-/// The auto-lock choices in minutes. 0 locks only when the device locks, sleeps or switches user: offered where the
-/// system always reports that (macOS, Windows); Linux desktops, whose lock detection depends on the desktop, and phones
-/// keep an idle timer.
+/// The auto-lock choices in minutes. 0 locks only when the device locks, sleeps or switches user: offered on the
+/// desktops, whose lock events already lock Safay; phones keep an idle timer.
 pub const AUTO_LOCK_MINUTES: &[u64] =
-    if cfg!(any(target_os = "macos", target_os = "windows")) { &[1, 5, 15, 30, 0] } else { &[1, 5, 15, 30] };
+    if cfg!(any(target_os = "macos", target_os = "windows", target_os = "linux")) { &[1, 5, 15, 30, 0] } else { &[1, 5, 15, 30] };
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Appearance {

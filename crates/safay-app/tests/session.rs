@@ -266,8 +266,8 @@ fn preferences_survive_restart_without_sensitive_fields() {
 fn auto_lock_on_device_lock_only_ignores_idle_time_but_not_the_device_lock() {
     let (mut s, _, time, gate) = setup();
     s.create(PASSWORD, false).unwrap();
-    if !cfg!(any(target_os = "macos", target_os = "windows")) {
-        // Linux desktops and phones keep an idle timer.
+    if !cfg!(any(target_os = "macos", target_os = "windows", target_os = "linux")) {
+        // Phones keep an idle timer.
         assert_eq!(s.set_auto_lock(0), Err(Error::Fields));
         return;
     }

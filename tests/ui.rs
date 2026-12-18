@@ -374,8 +374,8 @@ fn settings_choice_applies_at_once_and_is_kept() {
     app.press("role:button[Settings]").unwrap();
     app.press("role:button[Security]").unwrap();
     app.wait_for("5 minutes").unwrap();
-    // "When Device Locks" is offered on macOS and Windows only.
-    let choice = if cfg!(any(target_os = "macos", target_os = "windows")) { "When Device Locks" } else { "1 minute" };
+    // "When Device Locks" is offered on the desktops.
+    let choice = if cfg!(any(target_os = "macos", target_os = "windows", target_os = "linux")) { "When Device Locks" } else { "1 minute" };
     app.press("role:combobox[Auto-Lock]").unwrap();
     app.wait_for("1 minute").unwrap();
     app.press(choice).unwrap();
