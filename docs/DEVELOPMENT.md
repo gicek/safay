@@ -141,8 +141,9 @@ separate app (`com.gicek.safay.debug`) beside the released one from the App Stor
 The phone and tablet icons come from `assets/icon.png`: `python3 scripts/mobile_icons.py` (needs Pillow) writes
 Android's adaptive layers (`assets/android/`) and the iOS icon, edge to edge (`assets/ios/icon.png`); run it again after
 the icon changes. The Windows icons come from it too: `python3 scripts/windows_icons.py` writes the title bar's mark
-(`assets/windows/mark.png`, the lock on a rounded plate) and the executable's icon (`assets/windows/icon.ico`), which
-`build.rs` links into Windows builds as they are.
+(`assets/windows/mark.png`, the lock on a rounded plate) and the executable's icon (`assets/windows/icon.ico`).
+`build.rs` links that icon into Windows builds for Explorer and the taskbar. A toast shows the same file: the app
+registers it as the notification icon.
 
 A desktop's development build can show the phone interface: `SAFAY_MOBILE=1 SAFAY_PREVIEW_DEMO=8 cargo run -- --preview`
 (`SAFAY_MOBILE=1180x820` for a tablet's window), in iOS's look with `cargo run --features ios-look`.

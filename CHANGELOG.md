@@ -24,6 +24,10 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
   right.
 - The Safay website has a dedicated social sharing preview featuring the desktop and iPhone apps.
 
+### Fixed
+
+- On Windows, a notification such as "Safay is up to date" shows Safay's icon beside the app name.
+
 ### Security
 
 - Updated the JSON parser to address three RustSec advisories and replaced withdrawn Serde and pin-project-lite versions.

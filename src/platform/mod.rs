@@ -259,6 +259,15 @@ pub mod supports {
 fn device_lock_only_is_offered_where_the_preferences_accept_it() {
     assert_eq!(supports::DEVICE_LOCK_ONLY, safay_app::preferences::AUTO_LOCK_MINUTES.contains(&0));
 }
+#[cfg(all(test, target_os = "windows"))]
+#[test]
+fn the_windows_toast_icon_is_the_staged_ico() {
+    let icon = notification_icon().expect("staged icon");
+    let mut parts = icon.components().rev();
+    assert_eq!(parts.next().unwrap().as_os_str(), "icon.ico");
+    assert_eq!(parts.next().unwrap().as_os_str(), "windows");
+    assert_eq!(parts.next().unwrap().as_os_str(), "@safay");
+}
 /// Whether the app launches at login (the system's login item, not a stored preference). From an AppImage, the
 /// autostart entry Safay writes for the image (`appimage`); elsewhere NSH's login item.
 pub async fn launch_at_login() -> bool {
@@ -465,6 +474,14 @@ pub fn assets_directory() -> std::path::PathBuf {
         }
     }
     std::path::PathBuf::from(env!("OUT_DIR")).join("assets")
+}
+
+/// The `.ico` a Windows toast shows beside the app name. Explorer and the taskbar use the icon embedded in the
+/// executable; a toast reads this file, which the app registers as its `IconUri`. With no file, the toast's icon is blank.
+#[cfg(target_os = "windows")]
+pub fn notification_icon() -> Option<std::path::PathBuf> {
+    let path = assets_directory().join("@safay/windows/icon.ico");
+    path.is_file().then_some(path)
 }
 
 /// This computer's name for backup metadata and history ("Safay" when unknown). Never sent anywhere else.

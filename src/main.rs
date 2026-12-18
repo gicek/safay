@@ -134,6 +134,9 @@ fn main() -> impl std::process::Termination {
         native::AppOptions {
             title: "Safay".into(),
             app_id: safay::platform::APP_ID.into(),
+            // Toasts read this file. The icon embedded in the executable is only for Explorer and the taskbar.
+            #[cfg(target_os = "windows")]
+            icon: safay::platform::notification_icon(),
             size: (980, 680),
             #[cfg(target_os = "macos")]
             keep_alive_on_close: true,

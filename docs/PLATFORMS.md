@@ -115,6 +115,8 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
   hairline edge and Windows 11's rounded corners. Closing the main window keeps Safay in the tray while the icon shows, and "Start in Tray"
   starts it there. "Launch at Login" writes the Run key. Launching Safay again, or opening a `safay://` link, brings
   the running one forward.
+- Notifications shown outside the window are Windows toasts and show Safay's icon. That includes an import, a check
+  that says "Safay is up to date", and a reminder to change old keys.
 - Global shortcuts use the same stored key codes as the other desktops. Defaults read as Ctrl+Alt+Z, X and A. A saved
   set that is still Win+Alt+Z, X and A is read as Ctrl+Alt; any other combination is kept, including one that uses the
   Windows key. While a shortcut is recorded, the registered shortcuts are lifted so the key reaches the field.
