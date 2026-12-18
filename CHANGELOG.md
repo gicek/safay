@@ -5,36 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-18
+
+Lock Safay when your computer locks, check its clock, and run Safay on Arm PCs.
+
 ### Added
 
-- **Arm64**: Windows and Linux on Arm processors have their own setup program, AppImage and archive, and update
-  themselves as the x86-64 ones do.
-- **Auto-Lock** (desktop): choose "When Device Locks" to lock only when the device locks, sleeps or switches
-  user, without an idle timer.
-- **Code time** (desktop): on a computer whose clock isn't synchronized, check it against Cloudflare's time in
-  Settings → Advanced and choose to make codes with the corrected time. The check runs only when you press Check Time.
-- **Transparency**: on macOS, the sidebar, toolbar and menu bar panel let the desktop show through the system's glass;
-  on Windows 11, the window stands on Mica. Turn it off with "Transparency Effects" in Settings → General.
+- **Auto-Lock**: "When Device Locks" locks Safay only when your computer locks, sleeps or switches user.
+- **Code time**: if your clock is off, press "Check Time" in Settings → Advanced and make codes with the right time.
+- **Transparency**: glass on macOS and Mica on Windows 11; turn it off with "Transparency Effects".
+- **Arm64**: a setup program and an AppImage for Windows and Linux PCs with Arm processors.
 
 ### Changed
 
-- **Select on Screen**: the main window hides until you finish and returns if you started there or it was in front. On
-  Windows the pointer is a white cross.
-- **Shortcuts** (Windows): the tray panel, the main window and Select QR Code on Screen use Ctrl+Alt+Z, X and A. One you
-  recorded yourself stays.
-- **Windows**: the window buttons have a row of their own, so the toolbar keeps its round, icon-only controls at the top
-  right.
-- The Safay website has a dedicated social sharing preview featuring the desktop and iPhone apps.
-- **Search** (macOS): the main window's search field shows a thin blue outline while it has the focus.
-
-### Fixed
-
-- On Windows, a notification such as "Safay is up to date" shows Safay's icon beside the app name.
-- On Windows, the search field has the focus again when you return to the main window or pick a category.
-
-### Security
-
-- Updated the JSON parser to address three RustSec advisories and replaced withdrawn Serde and pin-project-lite versions.
+- **Windows**: round toolbar controls, Ctrl+Alt shortcuts and Safay's icon on notifications.
 
 ## [1.8.0] - 2026-12-06
 

@@ -3,6 +3,21 @@
 Each version's section translates the one in CHANGELOG.md, item for item. The update window shows it to people who use
 Safay in Simplified Chinese.
 
+## [1.9.0] - 2026-12-18
+
+电脑锁定时锁定 Safay、检查电脑时钟，并在 Arm 电脑上运行 Safay。
+
+### 新增
+
+- **自动锁定**：选择“系统锁定时”，只在电脑锁定、睡眠或切换用户时锁定。
+- **验证码时间**：电脑时钟不准时，在“设置”→“高级”中按“检查时间”，用校正后的时间生成验证码。
+- **透明效果**：macOS 的玻璃材质和 Windows 11 的 Mica 会透出桌面；用“透明效果”可以关闭。
+- **Arm64**：Arm 处理器的 Windows 和 Linux 电脑有了专用的安装程序和 AppImage。
+
+### 变更
+
+- **Windows**：窗口焕然一新，工具栏按钮改为圆形，全局快捷键改用 Ctrl+Alt，通知显示 Safay 的图标。
+
 ## [1.8.0] - 2026-12-06
 
 Safay 现已提供 Windows 和 Linux 版，搜索可以一次查找你的全部账户。
