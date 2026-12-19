@@ -225,6 +225,8 @@ fn deleted_accounts_wait_in_recently_deleted() {
     app.wait_for("Fixture").unwrap();
     // Deleting asks nothing: the account moves to Recently Deleted, which the sidebar then shows.
     app.press("role:button[Details]").unwrap();
+    // Loaded: until then the store is busy and drops a press.
+    app.wait_for("Date Added").unwrap();
     app.press("role:button[Delete Account]").unwrap();
     app.wait_for("Moved “Fixture” to Recently Deleted").unwrap();
     app.wait_for("No 2FA accounts yet").unwrap();
