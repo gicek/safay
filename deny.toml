@@ -1,5 +1,5 @@
 [graph]
-targets = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 
 [advisories]
 # Advisories with no upgrade, reached only through NSH. Remove each entry when NSH stops depending on the crate or

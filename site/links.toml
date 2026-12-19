@@ -10,8 +10,11 @@ report_vulnerability = "https://github.com/gicek/safay/security/advisories/new"
 security_model = "https://github.com/gicek/safay/blob/main/SECURITY.md"
 code_signing = "https://github.com/gicek/safay/blob/main/SECURITY.md#code-signing"
 
-# GitHub Releases: the notarized DMG from `make release`, attached under this name.
-mac = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}.dmg"
+# GitHub Releases: the notarized DMGs from `make release`, attached under these names. The buttons offer the universal
+# one, which runs on every Mac: Safari does not tell a page the processor.
+mac = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-macos-universal.dmg"
+mac_arm = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-macos-apple-silicon.dmg"
+mac_intel = "https://github.com/gicek/safay/releases/latest/download/Safay-{version}-macos-intel.dmg"
 # The App Store listing for iPhone and iPad, without a storefront so each visitor lands in their own.
 app_store = "https://apps.apple.com/app/id6840362118"
 # GitHub Releases: the Android APKs from `make release-android`, one per ABI.

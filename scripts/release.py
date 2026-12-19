@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""A release with NSH's updater, run on each system for its own package. macOS: tests, a Developer ID build with the
-Developer ID profile (iCloud Production), the app notarized and stapled, its update archive, a signed DMG (notarized
-and stapled too). Linux and Windows: tests and the release package's archive (`scripts/package.py --release`), which is
+"""A release with NSH's updater, run on each system for its own package. macOS: tests, then three
+packages (Apple silicon, Intel, and universal, which holds both builds), each a Developer ID build with the Developer ID
+profile (iCloud Production), notarized and stapled, as an update archive and a signed DMG (notarized and stapled too). Linux and Windows: tests and the release package's archive (`scripts/package.py --release`), which is
 also its update archive. With an update source, the signed update manifest (`nsh update-manifest`) lists every
 platform's archive of this version in build/dist: copy the other systems' archives there and write it last (or again
 with `--manifest-only`) on the machine that holds the update-signing key.
@@ -10,8 +10,8 @@ Nothing is uploaded. Settings come from the untracked `local.toml` (environment 
 docs/DEVELOPMENT.md). The manifest is written only when `update_url` and `update_key` are set: the source is the NSH
 build's own.
 
-Outputs in build/dist/: on macOS `Safay.app` (notarized and stapled), `Safay-<version>.dmg` (first installs),
-`Safay-<version>-macos-<arch>.zip` (the stapled app) and `Safay-<version>-macos-<arch>.tar.gz` (the update archive); on
+Outputs in build/dist/: on macOS `Safay-<version>-macos-<apple-silicon|intel|universal>.dmg` (first installs) and
+`Safay-<version>-macos-<aarch64|x86_64|universal>.zip` (the stapled app, the update archive); on
 Linux `Safay-<version>-linux-<arch>.tar.gz` and `Safay-<version>-linux-<arch>.AppImage` (not in the manifest), on
 Windows `Safay-<version>-windows-<arch>.zip` and (when Inno Setup 6 is installed)
 `Safay-<version>-windows-<arch>-setup.exe` (not in the manifest); `latest.json` and `latest.json.sig` (with an update source and the key;
@@ -92,6 +92,11 @@ def missing_notes(version: str) -> list[str]:
     return [str(f.relative_to(root)) for f in files if changelog_section(version, f) is None]
 
 
+# What the manifest must offer: an app whose platform it does not name is told that it is up to date, and stays behind.
+PLATFORMS = [f"macos-{arch}" for arch in package.MACOS_PACKAGES] + ["linux-x86_64", "linux-aarch64", "windows-x86_64", "windows-aarch64"]
+# The DMGs' names say the processor as people know it; the archives' are the updater's.
+DMG_NAMES = {"aarch64": "apple-silicon", "x86_64": "intel", "universal": "universal"}
+
 # The systems' names in archive names and update manifests (`nsh_updater::platform`).
 SYSTEMS = {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}
 
@@ -100,6 +105,12 @@ def archives(dist: Path, version: str) -> list[Path]:
     """Every platform's update archive of `version` in `dist` (`Safay-<version>-<os>-<arch>.tar.gz` or `.zip`)."""
     names = [f"Safay-{version}-{system}-" for system in SYSTEMS.values()]
     return sorted(p for p in dist.iterdir() if any(p.name.startswith(n) for n in names) and p.name.endswith((".tar.gz", ".zip")))
+
+
+def archive_platforms(names: list[str], version: str) -> tuple[list[str], list[str]]:
+    """The platforms of `PLATFORMS` that the update archives `names` lack, and those more than one archive is for."""
+    found = [name.removeprefix(f"Safay-{version}-").removesuffix(".tar.gz").removesuffix(".zip") for name in names]
+    return [p for p in PLATFORMS if p not in found], sorted({p for p in found if found.count(p) > 1})
 
 
 def clean(dist: Path, system: str) -> None:
@@ -120,12 +131,20 @@ def clean(dist: Path, system: str) -> None:
             shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
 
 
-def write_manifest(metadata: dict, version: str, update_url: str, secret: Path, dist: Path, config: dict) -> None:
+def write_manifest(metadata: dict, version: str, update_url: str, secret: Path, dist: Path, config: dict, complete: bool = False) -> None:
     """`latest.json` and `latest.json.sig` for every platform's archive of `version` in `dist`, with this version's update
-    notes."""
+    notes. `complete` stops when a platform has no archive; otherwise the manifest is only a draft, and says so."""
     found = archives(dist, version)
     if not found:
         raise SystemExit(f"error: no update archive of {version} in {dist.relative_to(root)}")
+    missing, repeated = archive_platforms([p.name for p in found], version)
+    if repeated:
+        raise SystemExit(f"error: more than one update archive for {', '.join(repeated)}")
+    if missing:
+        message = f"no update archive for {', '.join(missing)}: installed copies there would not be offered {version}"
+        if complete:
+            raise SystemExit(f"error: {message}")
+        print(f"note: DO NOT PUBLISH this manifest: {message}. Copy them to build/dist, then run --manifest-only")
     print("manifest platforms:", ", ".join(p.name for p in found))
     # `nsh update-manifest` reads the id, version and key from an nsh.json with "updater": the project's own nsh.json
     # stays without one, so a copy with this release's source is used.
@@ -334,7 +353,7 @@ def main() -> None:
     if args.manifest_only:
         if not manifest:
             raise SystemExit("error: --manifest-only needs an update source (update_url)")
-        write_manifest(metadata, version, update_url, secret, dist, config)
+        write_manifest(metadata, version, update_url, secret, dist, config, complete=True)
         return
     if system != "macos":
         release_package(metadata, version, build, system, dist, manifest and secret is not None, update_url, secret, config)
@@ -344,49 +363,49 @@ def main() -> None:
 
     run("cargo", "test", "--workspace", "--locked", cwd=root)
     clean(dist, "macos")
-    run(sys.executable, str(root / "scripts/package.py"), "--release", "--out", str(dist), cwd=root)
-    app = dist / f"{metadata['name']}.app"
-    entitlements = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True).stdout
-    if plistlib.loads(entitlements or b"<plist><dict/></plist>").get("com.apple.developer.icloud-container-environment") != "Production":
-        raise SystemExit("error: the release app has no Production iCloud entitlement (Developer ID profile missing?)")
+    dist.mkdir(parents=True, exist_ok=True)
+    stem = f"Safay-{version}-macos"
+    # Every package is built and checked before the first one is sent to Apple.
+    apps = {}
+    for arch in package.MACOS_PACKAGES:
+        out = root / "build/macos/release" / arch
+        run(sys.executable, str(root / "scripts/package.py"), "--release", "--arch", arch, "--out", str(out), cwd=root)
+        app = apps[arch] = out / f"{metadata['name']}.app"
+        entitlements = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True).stdout
+        if plistlib.loads(entitlements or b"<plist><dict/></plist>").get("com.apple.developer.icloud-container-environment") != "Production":
+            raise SystemExit("error: the release app has no Production iCloud entitlement (Developer ID profile missing?)")
 
-    stem = f"Safay-{version}"
-    # The app itself is notarized (through the zip package.py wrote) and stapled; the zip is then made again from the
-    # stapled app, so it opens offline too. The update archive carries the app without a DMG around it.
-    zipped = dist / f"{stem}-macos-{package.arch()}.zip"
-    notarize(zipped, notary)
-    run("xcrun", "stapler", "staple", str(app))
-    run("xcrun", "stapler", "validate", str(app))
-    package.zip_app(app, zipped)
+    listed = ""
+    for arch, app in apps.items():
+        # The app itself is notarized (through the zip package.py wrote) and stapled; the update archive is then made
+        # from the stapled app, so it opens offline too.
+        notarize(app.parent / f"{stem}-{arch}.zip", notary)
+        run("xcrun", "stapler", "staple", str(app))
+        run("xcrun", "stapler", "validate", str(app))
+        archive = package.zip_app(app, dist / f"{stem}-{arch}.zip")
 
-    # The update archive, named as `nsh update-manifest` reads it: <name>-<version>-<os>-<arch>.tar.gz. COPYFILE_DISABLE
-    # keeps AppleDouble files (which the signature does not cover) out, as `nsh package` does.
-    archive = dist / f"{stem}-macos-{package.arch()}.tar.gz"
-    archive.unlink(missing_ok=True)
-    run("tar", "-czf", str(archive), "-C", str(app.parent), app.name, env={**os.environ, "COPYFILE_DISABLE": "1"})
-
-    dmg = dist / f"{stem}.dmg"
-    dmg.unlink(missing_ok=True)
-    with tempfile.TemporaryDirectory() as staging:
-        shutil.copytree(app, Path(staging) / app.name, symlinks=True)
-        os.symlink("/Applications", Path(staging) / "Applications")
-        run("hdiutil", "create", "-quiet", "-volname", metadata["name"], "-srcfolder", staging, "-format", "UDZO", "-ov", str(dmg))
-    run("codesign", "--force", "--timestamp", "--sign", identity, str(dmg))
-    run("codesign", "--verify", "--strict", str(dmg))
-    notarize(dmg, notary)
-    run("xcrun", "stapler", "staple", str(dmg))
-    run("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose", str(dmg))
+        dmg = dist / f"{stem}-{DMG_NAMES[arch]}.dmg"
+        with tempfile.TemporaryDirectory() as staging:
+            shutil.copytree(app, Path(staging) / app.name, symlinks=True)
+            os.symlink("/Applications", Path(staging) / "Applications")
+            run("hdiutil", "create", "-quiet", "-volname", metadata["name"], "-srcfolder", staging, "-format", "UDZO", "-ov", str(dmg))
+        run("codesign", "--force", "--timestamp", "--sign", identity, str(dmg))
+        run("codesign", "--verify", "--strict", str(dmg))
+        notarize(dmg, notary)
+        run("xcrun", "stapler", "staple", str(dmg))
+        run("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose", str(dmg))
+        key = arch.upper()
+        listed += (f"DMG_{key}={dmg.name}\nDMG_{key}_SHA256={digest(dmg)}\n"
+                   f"UPDATE_ARCHIVE_{key}={archive.name}\nUPDATE_ARCHIVE_{key}_SHA256={digest(archive)}\n")
 
     if manifest:
         write_manifest(metadata, version, update_url, secret, dist, config)
 
-    (dist / f"{stem}-macos.env").write_text(
-        f"VERSION={version}\nBUILD={build}\nDMG={dmg.name}\nDMG_SHA256={digest(dmg)}\n"
-        f"ZIP={zipped.name}\nZIP_SHA256={digest(zipped)}\n"
-        f"UPDATE_ARCHIVE={archive.name}\nUPDATE_ARCHIVE_SHA256={digest(archive)}\nSIGNED=yes\nNOTARIZED=yes\nMANIFEST={'latest.json' if manifest else 'none'}\n",
+    (dist / f"{stem}.env").write_text(
+        f"VERSION={version}\nBUILD={build}\n{listed}SIGNED=yes\nNOTARIZED=yes\nMANIFEST={'latest.json' if manifest else 'none'}\n",
         encoding="utf-8",
     )
-    print((dist / f"{stem}-macos.env").read_text(encoding="utf-8"))
+    print((dist / f"{stem}.env").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

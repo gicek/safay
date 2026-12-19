@@ -9,6 +9,9 @@ environment variables override them (docs/DEVELOPMENT.md). A release package wit
 a development package given `SAFAY_UPDATE_URL`, carries NSH's updater files (`nsh/app.json`,
 `nsh/assets/nsh-updater.json`), which `nsh-updater` requires to replace the app.
 
+macOS packages are for this Mac's processor unless `--arch` names another: `aarch64` (Apple silicon), `x86_64` (Intel) or
+`universal` (both builds in one executable). Each is checked to hold those builds, for the oldest macOS Safay supports.
+
 Linux and Windows packages are a folder (`Safay/`, the executable at its top) and its archive, named as the update
 manifest reads it: `Safay-<version>-linux-<arch>.tar.gz`, `Safay-<version>-windows-<arch>.zip`. The updater replaces
 that folder wherever the user unpacked it. On Windows, when the Inno Setup 6 compiler is installed, the same folder
@@ -113,6 +116,50 @@ def codesign(identity: str, path: Path, *, release: bool, entitlements: Path | N
     if entitlements:
         command += ["--entitlements", str(entitlements)]
     subprocess.run(command + [str(path)], check=True)
+
+
+# The macOS packages, by the architecture in their names, and the builds each holds.
+MACOS_PACKAGES = {"aarch64": ["aarch64"], "x86_64": ["x86_64"], "universal": ["aarch64", "x86_64"]}
+
+
+def macos_minimum() -> str:
+    """The oldest macOS the app runs on: what `.cargo/config.toml` builds for."""
+    return tomllib.loads((root / ".cargo/config.toml").read_text(encoding="utf-8"))["env"]["MACOSX_DEPLOYMENT_TARGET"]
+
+
+def build_macos(package_arch: str, release: bool, scratch: Path) -> Path:
+    """The executable of a macOS package: one build, or both joined in `scratch`."""
+    builds = []
+    for build in MACOS_PACKAGES[package_arch]:
+        triple = f"{build}-apple-darwin"
+        subprocess.run(["cargo", "build", "--locked", "--target", triple, *(["--release"] if release else [])], cwd=root, check=True)
+        builds.append(target_dir() / triple / ("release" if release else "debug") / "safay")
+    if len(builds) == 1:
+        return builds[0]
+    joined = scratch / "safay"
+    subprocess.run(["lipo", "-create", *map(str, builds), "-output", str(joined)], check=True)
+    return joined
+
+
+def check_macos_executable(exe: Path, package_arch: str) -> None:
+    """Stops when `exe` does not hold exactly the package's builds, or one of them would not start on the oldest macOS."""
+    output = lambda *command: subprocess.run(command, capture_output=True, text=True, check=True).stdout
+    names = {"aarch64": "arm64"}
+    wanted = {names.get(build, build) for build in MACOS_PACKAGES[package_arch]}
+    if (found := set(output("lipo", "-archs", str(exe)).split())) != wanted:
+        raise SystemExit(f"error: the {package_arch} executable holds {sorted(found)}, not {sorted(wanted)}")
+    for build in sorted(wanted):
+        minimum = re.search(r"^\s*(?:minos|version) (\S+)", output("vtool", "-arch", build, "-show-build", str(exe)), re.MULTILINE)
+        if not minimum or minimum[1] != macos_minimum():
+            raise SystemExit(f"error: the {build} build is for macOS {minimum[1] if minimum else '?'}, not {macos_minimum()}")
+        # The app ships no libraries of its own: one looked up through @rpath is missing when the app starts.
+        if "@rpath" in output("otool", "-arch", build, "-L", str(exe)):
+            raise SystemExit(f"error: the {build} build links a library through @rpath")
+
+
+def target_dir() -> Path:
+    target = Path(os.environ.get("CARGO_TARGET_DIR") or root / "target")
+    return target if target.is_absolute() else root / target
 
 
 def update_source(release: bool) -> str:
@@ -275,7 +322,7 @@ def package_macos(metadata: dict, exe: Path, out: Path, release: bool) -> Path:
     shutil.copy2(root / "resources/Safay.sdef", resources / "Safay.sdef")
     subprocess.run([sys.executable, str(root / "scripts/integrations.py"), "--check", "--alfred", str(resources / "Safay.alfredworkflow")], check=True)
 
-    info = {"CFBundleExecutable": name, "CFBundleName": name, "CFBundleDisplayName": name, "CFBundleIdentifier": bundle_id, "CFBundleShortVersionString": metadata["version"], "CFBundleVersion": str(metadata["build"]), "CFBundlePackageType": "APPL", "LSMinimumSystemVersion": "14.0", "NSHighResolutionCapable": True, "CFBundleIconFile": "Safay.icns", "NSPrincipalClass": "NSApplication", "NSCameraUsageDescription": "Safay uses the camera to scan 2FA QR codes. Images are processed on this device only.", "CFBundleURLTypes": [{"CFBundleURLName": bundle_id, "CFBundleURLSchemes": [metadata["schemes"][0]]}], "NSAppleScriptEnabled": True, "OSAScriptingDefinition": "Safay.sdef"}
+    info = {"CFBundleExecutable": name, "CFBundleName": name, "CFBundleDisplayName": name, "CFBundleIdentifier": bundle_id, "CFBundleShortVersionString": metadata["version"], "CFBundleVersion": str(metadata["build"]), "CFBundlePackageType": "APPL", "LSMinimumSystemVersion": macos_minimum(), "NSHighResolutionCapable": True, "CFBundleIconFile": "Safay.icns", "NSPrincipalClass": "NSApplication", "NSCameraUsageDescription": "Safay uses the camera to scan 2FA QR codes. Images are processed on this device only.", "CFBundleURLTypes": [{"CFBundleURLName": bundle_id, "CFBundleURLSchemes": [metadata["schemes"][0]]}], "NSAppleScriptEnabled": True, "OSAScriptingDefinition": "Safay.sdef"}
     entitlements: dict = {}
     if identity != "-":
         # Hardened Runtime: camera access must be declared as an entitlement.
@@ -396,19 +443,25 @@ def main() -> None:
     parser.add_argument("--release", action="store_true", help="Developer ID build with Hardened Runtime (not notarized)")
     parser.add_argument("--out", type=Path, help="output folder (default: build/<system>/debug or build/<system>/release)")
     parser.add_argument("--exe", type=Path, help="pack this prebuilt executable instead of running cargo build (e.g. a signed safay.exe)")
+    parser.add_argument("--arch", choices=list(MACOS_PACKAGES), help="macOS: the package's processors (default: this Mac's)")
     args = parser.parse_args()
     metadata = json.loads((root / "nsh.json").read_text(encoding="utf-8"))
     name = metadata["name"]
     profile = "release" if args.release else "debug"
     system = platform.system()
+    if args.arch and system != "Darwin":
+        parser.error("--arch is for macOS; Linux and Windows packages are built on their own processor")
+    package_arch = args.arch or arch()
+    joined = tempfile.TemporaryDirectory()
     if args.exe is not None:
         exe = args.exe.resolve()
         if not exe.is_file():
             raise SystemExit(f"error: executable not found: {exe}")
+    elif args.arch:
+        exe = build_macos(args.arch, args.release, Path(joined.name))
     else:
         subprocess.run(["cargo", "build", "--locked", *(["--release"] if args.release else [])], cwd=root, check=True)
-        target = Path(os.environ.get("CARGO_TARGET_DIR") or root / "target")
-        exe = (target if target.is_absolute() else root / target) / profile / ("safay.exe" if os.name == "nt" else "safay")
+        exe = target_dir() / profile / ("safay.exe" if os.name == "nt" else "safay")
     folder = {"Darwin": "macos", "Linux": "linux", "Windows": "windows"}.get(system, system.lower())
     out = (args.out or root / "build" / folder / profile).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -418,10 +471,11 @@ def main() -> None:
             "build the Linux release with scripts/linux_build.py"
         )
     if system == "Darwin":
+        check_macos_executable(exe, package_arch)
         app = package_macos(metadata, exe, out, args.release)
         print(app)
         if args.release:
-            print(zip_app(app, out / f"{name}-{metadata['version']}-macos-{arch()}.zip"))
+            print(zip_app(app, out / f"{name}-{metadata['version']}-macos-{package_arch}.zip"))
         return
     folder = out / name
     # Made afresh: a file an earlier build left would ship, and the updater would install it.

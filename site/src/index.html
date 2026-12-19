@@ -204,7 +204,14 @@
                 <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span>{{dl_mac_cta}}</span>
               </a>
-              <p class="fine">{{dl_mac_note}}</p>
+              <div>
+                <p class="fine">{{dl_mac_note}}</p>
+                <ul class="packages">
+                  <li><a href="{{@link mac}}">{{dl_mac_universal}}</a><span>{{dl_mac_universal_for}}</span></li>
+                  <li><a href="{{@link mac_arm}}">{{dl_mac_arm}}</a><span>{{dl_mac_arm_for}}</span></li>
+                  <li><a href="{{@link mac_intel}}">{{dl_mac_intel}}</a><span>{{dl_mac_intel_for}}</span></li>
+                </ul>
+              </div>
             </li>
             <li class="platform" data-platform="windows">
               <svg class="platform-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 20h6m-3-3.5V20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>

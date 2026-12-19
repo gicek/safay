@@ -87,6 +87,32 @@ jobs:
       - name: macOS native UI
         run: python3 scripts/nsh.py test App.test.tsx --target macos
 
+  # The tests on an Intel Mac, whose build ships too. The interface's own tests run in the job above.
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rust toolchain
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+      - name: Rust and headless UI tests
+        run: cargo test --workspace --locked
+      - name: Development package
+        run: SAFAY_DEVELOPMENT_IDENTITY=- python3 scripts/package.py
+      # Starts the packaged executable, so a library it cannot load fails here. A development package has no update source.
+      - name: The packaged app starts
+        run: |
+          output="$(build/macos/debug/Safay.app/Contents/MacOS/Safay --update-check || true)"
+          echo "$output"
+          [ "$output" = "this build has no update source" ]
+
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 90

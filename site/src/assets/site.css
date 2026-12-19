@@ -460,6 +460,11 @@ kbd {
 .platform-req { color: var(--ink-2); font-size: 15px; margin-bottom: 14px; }
 .platform .button { min-height: 44px; }
 .platform .fine { margin-top: 12px; }
+/* The Mac's packages, by processor. */
+.packages { margin: 12px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.5; }
+.packages li { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.packages a { font-weight: 500; }
+.packages span { color: var(--ink-3); }
 .nowrap { white-space: nowrap; }
 .download-more { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 24px; color: var(--ink-3); font-size: 15px; }
 .download-more a { font-weight: 500; }

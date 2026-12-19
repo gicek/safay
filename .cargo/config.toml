@@ -1,3 +1,8 @@
+# The oldest macOS the app runs on (package.py's LSMinimumSystemVersion). Without it Rust's default for Intel is 10.12,
+# which links Swift libraries through an @rpath the app does not have, and the app would not start.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "14.0"
+
 # The cryptography stays optimized for speed in every release build, including Android's and iOS's, which are otherwise
 # optimized for size (scripts/android.py, scripts/ios.py): Argon2 derives the vault key on every unlock. Desktop release builds use
 # opt-level 3 throughout (Cargo.toml), so this changes nothing there.

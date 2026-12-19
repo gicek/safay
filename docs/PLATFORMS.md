@@ -35,6 +35,9 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
 
 ## macOS details
 
+- Packages: Apple silicon, Intel, and universal, which holds both builds. Each updates to its own kind. The Intel build
+  is *coded*: it is built and signed like the others and has not run on an Intel Mac yet. Touch ID there needs a Mac
+  with the T2 chip; others unlock with the master password.
 - Requires macOS 14 or later; tested on Apple silicon with macOS 26 and 27. The sidebar follows the running release:
   a floating sidebar on macOS 26, a flush sidebar on 15 and earlier and on 27 and later.
 - iCloud and push notifications need a package signed with a provisioning profile for the app ID

@@ -115,8 +115,8 @@ Packages go to `build/` at the repository root (untracked), each system in a fol
 | Command | Output | What it is |
 |---|---|---|
 | `make package` | `build/macos/debug/Safay.app` | Development package (`com.gicek.safay.debug`) |
-| `make package-release` | `build/macos/release/Safay.app`, `Safay-<version>-macos-<arch>.zip` | Developer ID release package, not notarized: for testing on this Mac |
-| `make release` | `build/dist/` | Notarized app, zip and DMG, update archive and manifest: what is published |
+| `make package-release` | `build/macos/release/Safay.app`, `Safay-<version>-macos-<arch>.zip` | Developer ID release package for this Mac's processor, not notarized: for testing. `python3 scripts/package.py --release --arch x86_64` (or `aarch64`, `universal`) picks another; without `--release` it makes a development package |
+| `make release` | `build/dist/` | Notarized zips and DMGs for Apple silicon, Intel and both, and the manifest: what is published. Needs `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
 | `make package` (Linux) | `build/linux/debug/Safay/`, `Safay-<version>-linux-<arch>.tar.gz`, and `.AppImage` when `appimagetool` is installed | Development package (`com.gicek.safay.debug`) |
 | `python3 scripts/linux_build.py` (Linux) | `build/dist/Safay-<version>-linux-<arch>.tar.gz` and `.AppImage` | Release archive (also the update archive) and AppImage, built in an Ubuntu 24.04 container (Docker or Podman) |
 | `python scripts/package.py` (Windows) | `build/windows/debug/Safay/`, `Safay-<version>-windows-<arch>.zip`, and `-setup.exe` when Inno Setup 6 is installed | Development package (`com.gicek.safay.debug`); pass `--release` for `build/windows/release/` |
@@ -243,15 +243,23 @@ Explorer shows, and the workflow checks them on `safay.exe` and the setup progra
 
 ### Releases and updates
 
-`make release` (`scripts/release.py`) runs the tests, builds the release package, notarizes and staples the app, and
-writes into `build/dist/`:
+`make release` (`scripts/release.py`) runs the tests, builds the three macOS packages (Apple silicon, Intel, and
+universal, which joins the two builds), checks that each holds the right builds for macOS 14, notarizes and staples
+them, and writes into `build/dist/`:
 
-- `Safay-<version>.dmg`: signed and notarized, for first installs;
-- `Safay-<version>-macos-<arch>.zip`: the stapled app;
-- `Safay-<version>-macos-<arch>.tar.gz`: the update archive;
+- `Safay-<version>-macos-apple-silicon.dmg`, `-macos-intel.dmg` and `-macos-universal.dmg`: signed and notarized, for
+  first installs;
+- `Safay-<version>-macos-aarch64.zip`, `-macos-x86_64.zip` and `-macos-universal.zip`: the stapled apps, which are the
+  update archives;
 - `latest.json` and `latest.json.sig`: with an update source configured, the signed manifest with the version's
   update notes (below);
 - `Safay-<version>-macos.env`: version, build and SHA-256 of each file.
+
+Each macOS package updates to its own kind: the app asks the manifest for `macos-aarch64`, `macos-x86_64` or, when its
+executable holds both builds, `macos-universal` (`platform::updates`). Versions before the Intel build ask for
+`macos-aarch64`. An app whose platform the manifest does not name reports that it is up to date, so every release must
+name all seven platforms (`PLATFORMS` in `scripts/release.py`): `--manifest-only` stops when an archive is missing, and
+`make release` says that its manifest is not to be published yet.
 
 On Linux and Windows, `python3 scripts/release.py` runs the tests and writes that system's release archive and
 `Safay-<version>-<os>-<arch>.env` into `build/dist/`; a release removes only its own system's earlier outputs. The Linux
@@ -288,8 +296,8 @@ To see a version's notes in the update window before releasing, start a developm
 (`build/macos/debug/Safay.app/Contents/MacOS/Safay --preview`). Switch the language in Settings to see each translation. Its
 "Install Update" simulates a download, so the progress and "Install and Relaunch" can be seen too.
 
-Nothing is uploaded. Releases are published on GitHub Releases: upload the DMG, the zip, every platform's update
-archive, the Android APKs, `latest.json` and `latest.json.sig` to the release; the App Bundle goes to Google Play. Release packages read their update manifest from
+Nothing is uploaded. Releases are published on GitHub Releases: upload the three DMGs, every platform's update
+archive (the macOS zips among them), the Android APKs, `latest.json` and `latest.json.sig` to the release; the App Bundle goes to Google Play. Release packages read their update manifest from
 `https://github.com/gicek/safay/releases/latest/download/latest.json`, so the newest release is always the update.
 
 Self-update is signed with Safay's Ed25519 update key. Its public key is `UPDATE_PUBLIC_KEY` in `scripts/package.py`;
@@ -318,9 +326,9 @@ workflow is built into every package. Updating the store extension is described 
 Traditional Chinese (`/`, `/zh-hans/`, `/zh-hant/`). Pages are templates in `site/src/`, copy is in
 `site/i18n/<lang>.json`, and `site/build.py` (standard library only) renders them into `build/site/dist/`, taking the
 version from `Cargo.toml` and the brand marks and the code font from `assets/`. Every outbound link is in
-`site/links.toml`; the download button points at `releases/latest/download/Safay-<version>.dmg`, so redeploy the site
+`site/links.toml`; the download button points at `releases/latest/download/Safay-<version>-macos-universal.dmg`, so redeploy the site
 after each release. Copy speaks of "your device", not of one system. The hero's button and the download cards follow
-the visitor's device (`site/src/assets/site.js`): the DMG on a Mac, the App Store on an iPhone or iPad, the APK on
+the visitor's device (`site/src/assets/site.js`): the universal DMG on a Mac, whose processor browsers do not tell reliably, the App Store on an iPhone or iPad, the APK on
 Android. The download section has a card per released system and names the ones still to come. The App Store badges in
 `site/src/assets/badges/` are Apple's artwork for each language, unmodified.
 

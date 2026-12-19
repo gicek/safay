@@ -1,5 +1,5 @@
 //! App self-update through NSH's `nsh-updater`: a signed manifest (`latest.json` + `.sig`) with an archive per platform
-//! (`macos-aarch64`, `linux-x86_64`, `windows-x86_64`), the download checked against its SHA-256 and size, and the
+//! (`macos-aarch64`, `macos-universal`, `linux-x86_64`, `windows-x86_64`), the download checked against its SHA-256 and size, and the
 //! installed app swapped in place: the `.app` on macOS, the app's folder on Linux and Windows. NSH's `nsh/updater` JS
 //! module is for TSX apps; a Rust app uses the crate and brings its own HTTP (`docs/dev/updater.md`).
 //!
@@ -76,6 +76,8 @@ pub trait Fetch: Send + Sync {
 /// One updater: its configuration, where downloads go, and its state.
 pub struct Updater {
     config: Config,
+    /// This package's key in the manifest ([`package_platform`]).
+    platform: String,
     installation: Option<Installation>,
     /// The installed app is somewhere the user cannot write: it is not downloaded, but offered as a download.
     read_only: bool,
@@ -97,7 +99,7 @@ impl Updater {
         // Linux and Windows only: a folder unpacked into a system location or installed by a package manager. macOS keeps
         // its own flow: the download is staged beside the app, and an app that cannot be replaced reports it then.
         let read_only = !cfg!(target_os = "macos") && installation.as_ref().is_some_and(|i| !i.can_install());
-        Self { config, installation, read_only, downloads, fetch, inner: Mutex::new(Inner::default()) }
+        Self { config, platform: package_platform(), installation, read_only, downloads, fetch, inner: Mutex::new(Inner::default()) }
     }
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
@@ -153,7 +155,13 @@ impl Updater {
                 Some(url) => Some(self.fetch.get(&url, MAX_MANIFEST)?),
                 None => None,
             };
-            self.config.check(&manifest, signature.as_deref(), &nsh_updater::platform()).map_err(|_| Failure::Invalid)
+            let offered = |platform: &str| self.config.check(&manifest, signature.as_deref(), platform).map_err(|_| Failure::Invalid);
+            // A release without a universal package still updates a universal app, to the running processor's package:
+            // a platform the manifest does not name reads as up to date.
+            match offered(&self.platform)? {
+                None => offered(&nsh_updater::platform()),
+                available => Ok(available),
+            }
         })();
         let phase = match result {
             Ok(Some(available)) => {
@@ -263,6 +271,23 @@ impl Updater {
 }
 
 // ------------------------------------------------------------------ the app's updater
+
+/// The running package's key in the manifest. macOS has three packages, and each updates to its own kind: a universal app
+/// runs only one of its two builds, so its executable tells, not the running processor.
+fn package_platform() -> String {
+    #[cfg(target_os = "macos")]
+    if std::env::current_exe().is_ok_and(|exe| is_universal(&exe)) {
+        return "macos-universal".to_owned();
+    }
+    nsh_updater::platform()
+}
+/// Whether the executable holds builds for several processors (`FAT_MAGIC`, `FAT_MAGIC_64`).
+#[cfg(target_os = "macos")]
+fn is_universal(exe: &std::path::Path) -> bool {
+    let mut magic = [0u8; 4];
+    fs::File::open(exe).and_then(|mut file| file.read_exact(&mut magic)).is_ok()
+        && matches!(u32::from_be_bytes(magic), 0xcafe_babe | 0xcafe_babf)
+}
 
 /// The package's updater configuration: the file bytes and their parsed form, `None` in builds without one.
 fn package_config() -> Option<(Vec<u8>, Config)> {
@@ -487,6 +512,41 @@ mod tests {
         // Without an installation (a development build) nothing is replaced.
         assert_eq!(u.install(), Err(Failure::Install));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    /// Each package is offered its own kind, and a universal app the running processor's when a release has no universal
+    /// package.
+    #[test]
+    fn each_package_updates_to_its_own_kind() {
+        let (secret, public) = keys();
+        let offered = |package: &str, published: &[&str]| {
+            let platforms: Vec<String> = published
+                .iter()
+                .map(|p| format!(r#""{p}":{{"url":"Safay-0.2.0-{p}.zip","sha256":"{}","size":1}}"#, nsh_updater::sha256(b"x")))
+                .collect();
+            let m = format!(r#"{{"id":"com.gicek.safay","version":"0.2.0","platforms":{{{}}}}}"#, platforms.join(",")).into_bytes();
+            let sig = nsh_updater::sign(&secret, &m).unwrap().into_bytes();
+            let server = Memory(HashMap::from([(format!("{BASE}latest.json"), m), (format!("{BASE}latest.json.sig"), sig)]));
+            let mut u = Updater::new(config(&public), None, temp_dir("kinds"), Arc::new(server));
+            u.platform = package.into();
+            u.check();
+            u.download_page().map(|url| url.rsplit('/').next().unwrap().to_owned())
+        };
+        let all = ["macos-aarch64", "macos-x86_64", "macos-universal"];
+        for package in all {
+            assert_eq!(offered(package, &all), Some(format!("Safay-0.2.0-{package}.zip")));
+        }
+        let running = nsh_updater::platform();
+        assert_eq!(offered("macos-universal", &[&running]), Some(format!("Safay-0.2.0-{running}.zip")));
+        assert_eq!(offered("macos-universal", &["other-os"]), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_universal_executable_is_told_from_a_single_build() {
+        assert!(is_universal(std::path::Path::new("/usr/bin/codesign")));
+        assert!(!is_universal(&std::env::current_exe().unwrap()));
+        assert!(!is_universal(std::path::Path::new("/missing")));
     }
 
     /// `App/run` with `body`, archived as an update (`.tar.gz`, one directory).

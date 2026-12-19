@@ -12,14 +12,14 @@ renders native windows on macOS, Windows and Linux, and a phone interface of its
 
 | Platform | Get it |
 |---|---|
-| **macOS** 14 or later, Apple silicon | `Safay-<version>.dmg` from the [latest release](https://github.com/gicek/safay/releases/latest): open it and drag Safay to Applications. Signed and notarized. |
+| **macOS** 14 or later, Apple silicon or Intel | `Safay-<version>-macos-universal.dmg` from the [latest release](https://github.com/gicek/safay/releases/latest): open it and drag Safay to Applications. It runs on every Mac; `macos-apple-silicon` and `macos-intel` are about half the size, each for one kind of Mac. Signed and notarized. |
 | **iPhone and iPad**, iOS 15 or later | [Safay on the App Store](https://apps.apple.com/app/id6840362118). Free; the App Store installs it and keeps it up to date. |
 | **Android** 12 or later | `Safay-<version>-android-arm64-v8a.apk` from the [latest release](https://github.com/gicek/safay/releases/latest) (`armeabi-v7a` for older 32-bit phones); Google Play is coming. Both are signed with the same key, so either one updates the other. |
 | **Linux**, x86-64 or Arm64 | Run `curl -fsSL https://safay.gicek.com/install.sh \| sh`. It installs the latest release for you, without sudo, adds Safay to your app launcher, and checks the download against the release's checksum. Or take `Safay-<version>-linux-x86_64.AppImage` (`linux-aarch64` for Arm64) from the [latest release](https://github.com/gicek/safay/releases/latest). Runs on Ubuntu 24.04, Debian 13, Fedora 40, openSUSE Tumbleweed, Arch Linux and newer, with GTK 4 and GStreamer from your system; see [Platforms](docs/PLATFORMS.md#linux-details). |
 | **Windows** 10 version 1809 or later, x86-64 or Arm64 | `Safay-<version>-windows-x86_64-setup.exe` (`windows-aarch64` for Arm64) from the [latest release](https://github.com/gicek/safay/releases/latest): it installs for your account, without administrator rights, and adds an uninstaller. Not code-signed, so SmartScreen may warn on first launch (see [Code signing](SECURITY.md#code-signing)). Tested on Windows 11. |
 
 On macOS, on its second launch Safay asks whether to check for updates once a day; each new version then opens in its update
-window, or downloads and installs on its own if you choose. The other files on each release — the zip, the `.tar.gz` update archive and `latest.json` — are for the
+window, or downloads and installs on its own if you choose. The other files on each release — the zips, the `.tar.gz` archives and `latest.json` — are for the
 updater and for scripts; you don't need them to install. Each release's notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
