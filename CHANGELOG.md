@@ -5,9 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-19
+
+Safay now runs on Macs with Intel processors.
+
 ### Added
 
-- **Intel Macs**: Safay runs on Macs with Intel processors, with a download for each processor and one for both.
+- **Intel Macs**: download Safay for Intel, for Apple silicon, or as a universal app that runs on every Mac.
 
 ## [1.9.0] - 2026-12-18
 

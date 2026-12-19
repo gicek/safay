@@ -3,6 +3,14 @@
 Each version's section translates the one in CHANGELOG.md, item for item. The update window shows it to people who use
 Safay in Traditional Chinese.
 
+## [1.9.1] - 2026-12-19
+
+Safay 現在可以在 Intel 處理器的 Mac 上執行。
+
+### 新增
+
+- **Intel Mac**：可以下載 Intel 版、Apple 晶片版，或適用於所有 Mac 的通用版。
+
 ## [1.9.0] - 2026-12-18
 
 電腦鎖定時鎖定 Safay、檢查電腦時鐘，並在 Arm 電腦上執行 Safay。
