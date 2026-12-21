@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-21
+
+Add an account from a QR code you copied, with no screen access needed.
+
 ### Added
 
 - **Paste Image**: in "Add Account", add an account from a QR code image or screenshot you copied, on Mac, Windows and Linux.

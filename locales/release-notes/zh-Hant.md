@@ -3,6 +3,14 @@
 Each version's section translates the one in CHANGELOG.md, item for item. The update window shows it to people who use
 Safay in Traditional Chinese.
 
+## [1.9.2] - 2026-12-21
+
+從複製的 QR 碼加入帳號，無需螢幕存取權限。
+
+### 新增
+
+- **貼上影像**：在「加入帳號」中，從複製的 QR 碼影像或截圖加入帳號，適用於 Mac、Windows 和 Linux。
+
 ## [1.9.1] - 2026-12-19
 
 Safay 現在可以在 Intel 處理器的 Mac 上執行。

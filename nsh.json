@@ -1,8 +1,8 @@
 {
   "name": "Safay",
   "id": "com.gicek.safay",
-  "version": "1.9.1",
-  "build": 19,
+  "version": "1.9.2",
+  "build": 20,
   "rust": ".",
   "root": "App",
   "appearance": "system",

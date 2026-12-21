@@ -3,6 +3,14 @@
 Each version's section translates the one in CHANGELOG.md, item for item. The update window shows it to people who use
 Safay in Simplified Chinese.
 
+## [1.9.2] - 2026-12-21
+
+从复制的二维码添加账户，无需屏幕访问权限。
+
+### 新增
+
+- **粘贴图片**：在“添加账户”中，从复制的二维码图片或截图添加账户，适用于 Mac、Windows 和 Linux。
+
 ## [1.9.1] - 2026-12-19
 
 Safay 现在可以在 Intel 处理器的 Mac 上运行。
