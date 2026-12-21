@@ -265,7 +265,7 @@ pub fn soft_shadow(y: f32, blur: f32, alpha: f32) -> BoxShadow {
 }
 /// The keyboard focus state: `.focus_visible(focus_ring)` draws a 1pt ring in the theme's ring color inside the element's edge.
 /// A ring is a solid shadow that takes no space, so focusing never moves or shrinks anything (a border added on focus
-/// took 2pt from the width and truncated tight labels, as a segment's "Scan QR Code").
+/// took 2pt from the width and truncated tight labels, as a segment's "Paste Links").
 pub fn focus_ring(s: nsh_core::element::StyleRefinement) -> nsh_core::element::StyleRefinement {
     s.ring(px(1.0)).ring_inset().ring_color(move || theme().ring)
 }

@@ -110,7 +110,7 @@ fn add_sheet(s: Store) -> impl IntoElement {
     };
     let tabs = segmented(
         vec![
-            (AddTab::Scan, Box::new(move || s.label("Scan QR Code")) as Box<dyn Fn() -> SharedString>),
+            (AddTab::Scan, Box::new(move || s.label("QR Code")) as Box<dyn Fn() -> SharedString>),
             (AddTab::Key, Box::new(move || s.label("Enter Key"))),
             (AddTab::Text, Box::new(move || s.label("Paste Links"))),
         ],
@@ -531,6 +531,7 @@ fn parsed_list(s: Store, source: impl Fn() -> Zeroizing<String> + Copy + 'static
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Screen,
+    Clipboard,
     Images,
     Camera,
 }
@@ -582,65 +583,92 @@ fn scan_panel(s: Store) -> impl IntoElement {
                 s.add_images(images).await;
             });
         })
-        // The row: screen, images, camera, a third of the row each. A source this desktop lacks leaves its
-        // third empty rather than stretching the others (docs/PLATFORMS.md).
+        // Two rows, half the width each: on screen and the camera, then the clipboard and image files. A source this
+        // desktop lacks leaves its half empty rather than stretching the other (docs/PLATFORMS.md).
         .child(
             view()
-                .flex_row()
                 .gap(px(10.0))
-                .child(if crate::platform::supports::SCREEN_CAPTURE {
-                    source_card(
-                        s,
-                        Icon::Screen,
-                        "Select on Screen",
-                        || "A QR code in a web page or another app",
-                        move || source.get() == Some(Source::Screen),
-                        || true,
-                    )
-                    .on_press(move || {
-                        source.set(Some(Source::Screen));
-                        #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
-                        s.capture_screen();
-                    })
-                    .into_element()
-                } else {
-                    view().flex_1().into_element()
-                })
                 .child(
-                    source_card(
-                        s,
-                        Icon::Photo,
-                        "Choose Images",
-                        || "Screenshots or photos; pick several at once",
-                        move || over.get() || source.get() == Some(Source::Images),
-                        || true,
-                    )
-                    .on_press(move || {
-                        source.set(Some(Source::Images));
-                        s.choose_images()
-                    }),
+                    view()
+                        .flex_row()
+                        .gap(px(10.0))
+                        .child(if crate::platform::supports::SCREEN_CAPTURE {
+                            source_card(
+                                s,
+                                Icon::Screen,
+                                "Select on Screen",
+                                || "In a web page or another app",
+                                move || source.get() == Some(Source::Screen),
+                                || true,
+                            )
+                            .on_press(move || {
+                                source.set(Some(Source::Screen));
+                                #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+                                s.capture_screen();
+                            })
+                            .into_element()
+                        } else {
+                            view().flex_1().into_element()
+                        })
+                        .child(if crate::platform::supports::CAMERA {
+                            source_card(
+                                s,
+                                Icon::Camera,
+                                "Use Camera",
+                                move || {
+                                    if camera_present.get() { "Point at a QR code on a phone or paper" } else { "No camera found" }
+                                },
+                                move || source.get() == Some(Source::Camera),
+                                move || camera_present.get(),
+                            )
+                            .on_press(move || {
+                                source.set(Some(Source::Camera));
+                                camera_failed.set(false);
+                                s.status.set(None);
+                                camera_on.set(true);
+                            })
+                            .into_element()
+                        } else {
+                            view().flex_1().into_element()
+                        }),
                 )
-                .child(if crate::platform::supports::CAMERA {
-                    source_card(
-                        s,
-                        Icon::Camera,
-                        "Use Camera",
-                        move || {
-                            if camera_present.get() { "Point at a QR code on a phone or paper" } else { "No camera found" }
-                        },
-                        move || source.get() == Some(Source::Camera),
-                        move || camera_present.get(),
-                    )
-                    .on_press(move || {
-                        source.set(Some(Source::Camera));
-                        camera_failed.set(false);
-                        s.status.set(None);
-                        camera_on.set(true);
-                    })
-                    .into_element()
-                } else {
-                    view().flex_1().into_element()
-                }),
+                .child(
+                    view()
+                        .flex_row()
+                        .gap(px(10.0))
+                        .child(if crate::platform::supports::SCREEN_CAPTURE {
+                            source_card(
+                                s,
+                                Icon::Clipboard,
+                                "Paste Image",
+                                || "An image or screenshot you copied",
+                                move || source.get() == Some(Source::Clipboard),
+                                || true,
+                            )
+                            .on_press(move || {
+                                source.set(Some(Source::Clipboard));
+                                #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+                                s.paste_image();
+                            })
+                            .into_element()
+                        } else {
+                            view().flex_1().into_element()
+                        })
+                        .child(
+                            source_card(
+                                s,
+                                Icon::Photo,
+                                "Choose Images",
+                                || "Screenshots or photos, several at once",
+                                move || over.get() || source.get() == Some(Source::Images),
+                                || true,
+                            )
+                            .on_press(move || {
+                                source.set(Some(Source::Images));
+                                s.choose_images()
+                            }),
+                        ),
+                ),
         )
         .child(when(move || camera_on.get(), move || camera_view(s, camera_on, camera_failed, migration)))
         .child(
@@ -665,8 +693,11 @@ fn scan_panel(s: Store) -> impl IntoElement {
                         )
                         .otherwise(move || {
                             when(
-                                move || source.get() == Some(Source::Images),
-                                move || crate::icons::symbol(Icon::Photo, 12.0, move || theme().muted_foreground),
+                                move || matches!(source.get(), Some(Source::Images | Source::Clipboard)),
+                                move || {
+                                    let glyph = if source.get() == Some(Source::Clipboard) { Icon::Clipboard } else { Icon::Photo };
+                                    crate::icons::symbol(glyph, 12.0, move || theme().muted_foreground)
+                                },
                             )
                             .otherwise(move || {
                                 when(
@@ -704,6 +735,7 @@ fn scan_panel(s: Store) -> impl IntoElement {
                             Some(Source::Screen) if cfg!(target_os = "linux") => s.label("Take a screenshot that shows the QR code"),
                             Some(Source::Screen) if screen_ready() => s.label("Drag to select the QR code on screen"),
                             Some(Source::Screen) => s.label("Needs Screen Recording permission the first time"),
+                            Some(Source::Clipboard) => s.label("Copy a QR code image, then click the card"),
                             Some(Source::Images) => s.label("You can choose several images at once"),
                             // On error the footer explains why; here only how to try again.
                             Some(Source::Camera) if !camera_present.get() => s.label("No camera found"),
@@ -854,7 +886,9 @@ fn source_card(
         .accessibility_label(move || Some(s.label(title)))
         .disabled(move || s.busy.get() || !enabled())
         .flex_1()
-        .gap(px(6.0))
+        .flex_row()
+        .items_center()
+        .gap(px(12.0))
         // 12pt from the edge: the padding plus the border.
         .p(move || px(if over() { 10.5 } else { 11.0 }))
         .rounded(px(10.0))
@@ -867,12 +901,22 @@ fn source_card(
         .disabled_style(|st| st.opacity(0.6).cursor(Cursor::NotAllowed))
         .child(
             view()
-                .h(px(24.0))
+                .size(px(36.0))
+                .flex_shrink_0()
+                .rounded(px(8.0))
+                .items_center()
                 .justify_center()
-                .child(crate::icons::symbol(glyph, 20.0, move || if over() { tok("code-accent") } else { theme().foreground })),
+                .bg(move || if over() { tok("code-accent").opacity(0.12) } else { theme().foreground.opacity(0.05) })
+                .child(crate::icons::symbol(glyph, 18.0, move || if over() { tok("code-accent") } else { theme().foreground })),
         )
-        .child(text(move || s.label(title)).text_size(px(13.0)).font_weight(FontWeight::SEMIBOLD))
-        .child(text(move || s.label(detail())).number_of_lines(2).text_size(px(11.0)).text_color(move || theme().muted_foreground))
+        .child(
+            view()
+                .flex_1()
+                .min_w(px(0.0))
+                .gap(px(2.0))
+                .child(text(move || s.label(title)).text_size(px(13.0)).font_weight(FontWeight::SEMIBOLD))
+                .child(text(move || s.label(detail())).number_of_lines(2).text_size(px(11.0)).text_color(move || theme().muted_foreground)),
+        )
 }
 
 // ---------------------------------------------------------------- details & QR

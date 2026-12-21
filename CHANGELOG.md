@@ -5,6 +5,10 @@ and versions follow [Semantic Versioning](https://semver.org/). A release's sect
 
 ## [Unreleased]
 
+### Added
+
+- **Paste Image**: in "Add Account", add an account from a QR code image or screenshot you copied, on Mac, Windows and Linux.
+
 ## [1.9.1] - 2026-12-19
 
 Safay now runs on Macs with Intel processors.

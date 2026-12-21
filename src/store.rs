@@ -1299,6 +1299,32 @@ impl Store {
             self.import_captured(text, issuer, None);
         }
     }
+    /// "Paste Image" in the Add sheet: the QR codes in the clipboard's image join the scanned list, as images do.
+    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+    pub fn paste_image(self) {
+        if self.fixture || self.busy.get() {
+            return;
+        }
+        self.status.set(None);
+        self.error.set(None);
+        self.busy.set(true);
+        let epoch = self.controller.get().epoch();
+        self.task(async move {
+            let decoded =
+                blocking(|| platform::clipboard::image().map(|b| platform::files::decode_clipboard_qr(&b).map(Zeroizing::new))).await;
+            self.busy.set(false);
+            if self.controller.get().epoch() != epoch {
+                return;
+            }
+            let failed = |key: &str| self.status.set(Some(Status { tone: Tone::Error, text: self.label(key) }));
+            match decoded {
+                Ok(Some(Ok(text))) => self.append_scanned(&text),
+                Ok(Some(Err(Error::TooLarge))) => self.error.set(Some(Error::TooLarge)),
+                Ok(Some(Err(_))) => failed("No QR code found"),
+                Ok(None) | Err(_) => failed("No image on the clipboard"),
+            }
+        });
+    }
     pub fn choose_images(self) {
         if self.fixture {
             return;

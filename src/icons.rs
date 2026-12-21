@@ -38,6 +38,8 @@ pub enum Icon {
     Qr,
     QrScan,
     Photo,
+    /// "QR Code from Clipboard": a clipboard.
+    Clipboard,
     Screen,
     Camera,
     Cloud,
@@ -155,6 +157,9 @@ fn shape(name: Icon) -> &'static str {
         Icon::Photo => {
             "<rect x='3.5' y='5' width='17' height='14' rx='2'/><circle cx='9' cy='10' r='1.6'/><path d='m4 17 5-5 4 4 3-3 4 4'/>"
         }
+        Icon::Clipboard => {
+            "<path d='M9 5H7a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5v-12A1.5 1.5 0 0 0 17 5h-2'/><rect x='9' y='3.5' width='6' height='3' rx='1'/>"
+        }
         Icon::Screen => "<rect x='3.5' y='4.5' width='17' height='15' rx='2' stroke-dasharray='3 2.4'/>",
         Icon::Camera => {
             "<path d='M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.4-2h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5Z'/><circle cx='12' cy='12.5' r='3.4'/>"
@@ -269,6 +274,7 @@ fn sf_name(name: Icon) -> Option<&'static str> {
         Icon::Refresh => "arrow.clockwise",
         Icon::Clock => "clock",
         Icon::Screen => "rectangle.dashed",
+        Icon::Clipboard => "clipboard",
         Icon::LockShield => "lock.shield",
         Icon::CheckCircle => "checkmark.circle",
         Icon::ClearFill => "xmark.circle.fill",

@@ -202,6 +202,101 @@ pub fn flush() {
     }
 }
 
+// "QR Code from Clipboard": the image on the clipboard as encoded bytes (PNG, or BMP on Windows) for
+// `files::decode_clipboard_qr`. `None` when the clipboard holds no image. Call it off the interface's thread.
+
+/// macOS: anything `NSImage` reads from the pasteboard (a screenshot, a copied image, an image file copied in Finder).
+#[cfg(target_os = "macos")]
+pub fn image() -> Option<Vec<u8>> {
+    use nsh_platform_macos::{
+        objc2::AllocAnyThread,
+        objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSPasteboard},
+        objc2_foundation::NSDictionary,
+    };
+    let board = NSPasteboard::generalPasteboard();
+    let image = NSImage::initWithPasteboard(NSImage::alloc(), &board)?;
+    let tiff = image.TIFFRepresentation()?;
+    let rep = NSBitmapImageRep::imageRepWithData(&tiff)?;
+    let png = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) }?;
+    Some(png.to_vec())
+}
+
+/// Windows: the "PNG" format browsers and the Snipping Tool add, else the bitmap every image copy has, as a BMP file.
+#[cfg(target_os = "windows")]
+pub fn image() -> Option<Vec<u8>> {
+    use windows_sys::Win32::System::{DataExchange::*, Memory::*, Ole::CF_DIB};
+    unsafe fn read(format: u32) -> Option<Vec<u8>> {
+        unsafe {
+            if format == 0 || IsClipboardFormatAvailable(format) == 0 {
+                return None;
+            }
+            let memory = GetClipboardData(format);
+            if memory.is_null() {
+                return None;
+            }
+            let data = GlobalLock(memory);
+            if data.is_null() {
+                return None;
+            }
+            let bytes = std::slice::from_raw_parts(data.cast::<u8>(), GlobalSize(memory)).to_vec();
+            GlobalUnlock(memory);
+            Some(bytes)
+        }
+    }
+    unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return None;
+        }
+        let name: Vec<u16> = "PNG".encode_utf16().chain(Some(0)).collect();
+        let png = read(RegisterClipboardFormatW(name.as_ptr()));
+        let found = png.or_else(|| read(u32::from(CF_DIB)).and_then(|dib| bmp_file(&dib)));
+        CloseClipboard();
+        found
+    }
+}
+/// A CF_DIB (a BITMAPINFOHEADER, its color masks or table, the pixels) with the file header a .bmp starts with.
+#[cfg(any(target_os = "windows", test))]
+fn bmp_file(dib: &[u8]) -> Option<Vec<u8>> {
+    let u32_at = |i: usize| dib.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let header = u32_at(0)?;
+    let bits = u16::from_le_bytes([*dib.get(14)?, *dib.get(15)?]);
+    let compression = u32_at(16)?;
+    let colors = match u32_at(32)? {
+        0 if bits <= 8 => 1 << bits,
+        n => n,
+    };
+    // BI_BITFIELDS after a plain 40-byte header: three color masks follow it.
+    let masks = if compression == 3 && header == 40 { 12 } else { 0 };
+    let offset = 14u32.checked_add(header)?.checked_add(masks)?.checked_add(colors.checked_mul(4)?)?;
+    let size = u32::try_from(dib.len()).ok()?.checked_add(14)?;
+    let mut file = Vec::with_capacity(size as usize);
+    file.extend_from_slice(b"BM");
+    file.extend_from_slice(&size.to_le_bytes());
+    file.extend_from_slice(&0u32.to_le_bytes());
+    file.extend_from_slice(&offset.to_le_bytes());
+    file.extend_from_slice(dib);
+    Some(file)
+}
+
+/// Linux: the clipboard's texture through GTK, on its main loop, as PNG.
+#[cfg(target_os = "linux")]
+pub fn image() -> Option<Vec<u8>> {
+    use nsh_platform_linux::gtk4::{gdk, glib, prelude::*};
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    glib::MainContext::default().invoke(move || {
+        let Some(display) = gdk::Display::default() else {
+            let _ = tx.send(None);
+            return;
+        };
+        let clipboard = display.clipboard();
+        glib::MainContext::default().spawn_local(async move {
+            let texture = clipboard.read_texture_future().await.ok().flatten();
+            let _ = tx.send(texture.map(|t| t.save_to_png_bytes().to_vec()));
+        });
+    });
+    rx.recv().ok().flatten()
+}
+
 pub struct NativeClipboard;
 impl safay_app::clipboard::SecretClipboard for NativeClipboard {
     fn copy(
@@ -352,5 +447,25 @@ mod tests {
                 CloseClipboard();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod bmp_tests {
+    /// A CF_DIB is a .bmp without its 14-byte file header; putting it back must read the same pixels.
+    #[test]
+    fn a_dib_reads_back_as_the_same_bitmap() {
+        let uri = "otpauth://totp/RFC:public?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=RFC";
+        let qr = qrcode::QrCode::new(uri.as_bytes()).unwrap().render::<image::Luma<u8>>().min_dimensions(200, 200).build();
+        for picture in [image::DynamicImage::ImageLuma8(qr.clone()).to_rgb8().into(), image::DynamicImage::ImageLuma8(qr).to_rgba8().into()]
+        {
+            let picture: image::DynamicImage = picture;
+            let mut file = std::io::Cursor::new(Vec::new());
+            picture.write_to(&mut file, image::ImageFormat::Bmp).unwrap();
+            let rebuilt = super::bmp_file(&file.get_ref()[14..]).unwrap();
+            assert_eq!(rebuilt, *file.get_ref());
+            assert_eq!(crate::platform::files::decode_clipboard_qr(&rebuilt).unwrap(), uri);
+        }
+        assert!(super::bmp_file(&[0; 8]).is_none());
     }
 }

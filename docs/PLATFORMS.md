@@ -48,7 +48,8 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
   it in My Drive.
 - Selecting a QR code on screen needs Screen Recording permission. The main window hides until the selection ends, and
   comes back when the capture started there or that window was in front. The camera needs a packaged app. With no camera
-  attached, "Use Camera" is dimmed and does not take a press.
+  attached, "Use Camera" is dimmed and does not take a press. "Paste Image" reads any image the pasteboard holds,
+  including an image file copied in Finder.
 
 ## Android details
 
@@ -111,7 +112,8 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
   Each display's picture is matched to its monitor by size and place, so mixed scales pair correctly.
   "Use Camera" reads the first camera through Media Foundation, which converts the camera's own format (NV12, YUY2,
   MJPG) to RGB. Settings → Privacy must allow desktop apps to use the camera; a refusal is reported as denied. With no
-  camera attached, "Use Camera" is dimmed and does not take a press.
+  camera attached, "Use Camera" is dimmed and does not take a press. "Paste Image" reads the clipboard's "PNG" format,
+  which browsers and the Snipping Tool add, and otherwise its bitmap.
 - The notification-area icon opens the quick panel next to the icon, on the work area's side of the taskbar (bottom,
   top, left or right) and on the taskbar's display; without the icon's bounds, at the bottom right of the primary
   display's work area. Over a bottom taskbar the panel's bottom edge stays put as its height changes. The panel has a
@@ -162,7 +164,7 @@ On Windows and Linux, Settings opens as a dialog over the main window; macOS use
   `gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:'` removes GTK's.
 - Scanning: "Select on Screen" takes the Screenshot portal's interactive screenshot, whose area the desktop's own tool
   picks (`slurp` on Hyprland). The camera goes through the Camera portal and PipeWire. With no camera attached,
-  "Use Camera" is dimmed and does not take a press.
+  "Use Camera" is dimmed and does not take a press. "Paste Image" reads the clipboard's image through GTK.
 - Tray: a StatusNotifierItem, which Plasma, Waybar and Quickshell show (GNOME needs the AppIndicator extension). A click
   opens the quick panel; closing the main window keeps Safay in the tray, and "Start in Tray" starts it there, when the
   desktop shows a tray (otherwise closing quits). Wayland lets no app place a window: on Hyprland the panel opens at the

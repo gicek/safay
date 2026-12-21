@@ -135,18 +135,30 @@ pub fn decode_qr(data: &[u8]) -> Result<String, Error> {
     if data.len() > 16 * 1024 * 1024 {
         return Err(Error::TooLarge);
     }
+    read_codes(data, 4096)
+}
+/// The image on the clipboard: a full-screen screenshot of a 5K or 6K display is larger than a chosen file may be, so it
+/// may be up to 8192 a side and is scaled down to `decode_qr`'s 4096 before reading. Its bytes are already in memory.
+pub fn decode_clipboard_qr(data: &[u8]) -> Result<String, Error> {
+    read_codes(data, 8192)
+}
+fn read_codes(data: &[u8], max_side: u32) -> Result<String, Error> {
     let reader = image::ImageReader::new(Cursor::new(data)).with_guessed_format().map_err(|_| Error::Import)?;
     let (w, h) = reader.into_dimensions().map_err(|_| Error::Import)?;
-    if w == 0 || h == 0 || w > 4096 || h > 4096 {
+    if w == 0 || h == 0 || w > max_side || h > max_side {
         return Err(Error::TooLarge);
     }
     let mut reader = image::ImageReader::new(Cursor::new(data)).with_guessed_format().map_err(|_| Error::Import)?;
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(4096);
-    limits.max_image_height = Some(4096);
-    limits.max_alloc = Some(64 * 1024 * 1024);
+    limits.max_image_width = Some(max_side);
+    limits.max_image_height = Some(max_side);
+    limits.max_alloc = Some(u64::from(max_side) * u64::from(max_side) * 4);
     reader.limits(limits);
-    let gray = reader.decode().map_err(|_| Error::Import)?.to_luma8();
+    let mut gray = reader.decode().map_err(|_| Error::Import)?.to_luma8();
+    if w > 4096 || h > 4096 {
+        let scale = 4096.0 / w.max(h) as f64;
+        gray = image::imageops::thumbnail(&gray, ((w as f64 * scale) as u32).max(1), ((h as f64 * scale) as u32).max(1));
+    }
     let mut prepared = rqrr::PreparedImage::prepare(gray);
     let mut texts = Vec::new();
     for grid in prepared.detect_grids() {
@@ -183,6 +195,20 @@ mod tests {
         let mut output = Cursor::new(Vec::new());
         image::DynamicImage::ImageLuma8(buffer).write_to(&mut output, image::ImageFormat::Png).unwrap();
         assert!(matches!(decode_qr(output.get_ref()), Err(Error::TooLarge)));
+    }
+    #[test]
+    fn a_clipboard_screenshot_larger_than_a_file_still_reads() {
+        let uri = "otpauth://totp/RFC:public?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=RFC";
+        let qr = qrcode::QrCode::new(uri.as_bytes()).unwrap().render::<image::Luma<u8>>().min_dimensions(600, 600).build();
+        let mut screen = image::GrayImage::from_pixel(5120, 2880, image::Luma([255]));
+        image::imageops::overlay(&mut screen, &qr, 2000, 1000);
+        let mut output = Cursor::new(Vec::new());
+        image::DynamicImage::ImageLuma8(screen).write_to(&mut output, image::ImageFormat::Png).unwrap();
+        assert!(matches!(decode_qr(output.get_ref()), Err(Error::TooLarge)));
+        assert_eq!(decode_clipboard_qr(output.get_ref()).unwrap(), uri);
+        let mut output = Cursor::new(Vec::new());
+        image::DynamicImage::ImageLuma8(image::GrayImage::new(8193, 1)).write_to(&mut output, image::ImageFormat::Png).unwrap();
+        assert!(matches!(decode_clipboard_qr(output.get_ref()), Err(Error::TooLarge)));
     }
 }
 
